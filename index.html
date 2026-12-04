@@ -322,11 +322,24 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 no-print">
           <div>
             <h3 class="text-base font-bold text-slate-900">Xuất Excel &amp; Biểu mẫu in khổ A4</h3>
-            <p class="text-xs text-slate-500">Tải file Excel (.xlsx) đầy đủ hoặc mở khung in chuẩn khổ giấy A4 (lưu PDF trực tiếp từ hộp thoại in).</p>
+            <p class="text-xs text-slate-500">Lọc theo Ngày &amp; Buổi để xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4 (bảng tổng hợp gửi trước hoặc bảng chi tiết).</p>
           </div>
           <div class="flex flex-wrap gap-2">
-            <select id="printDateFilter" onchange="renderPrintA4Sheet()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+            <select id="exportViewMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+              <option value="matrix">Bảng tổng hợp GV × Ngày/Buổi (Gửi trước)</option>
+              <option value="detail">Bảng phân công chi tiết (Phòng &amp; Vị trí)</option>
+            </select>
+            <select id="printDateFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
               <option value="">Tất cả ngày thi</option>
+            </select>
+            <select id="printSessionFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="">Tất cả buổi</option>
+              <option value="SANG">Buổi Sáng</option>
+              <option value="CHIEU">Buổi Chiều</option>
+            </select>
+            <select id="matrixMarkMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="x_only">Ký hiệu: chỉ dùng "x"</option>
+              <option value="by_role">Ký hiệu: x / TK / GS</option>
             </select>
             <button type="button" onclick="exportExcelWorkbook()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
               Xuất file Excel (.xlsx)
@@ -1167,6 +1180,218 @@
 
     /* ==================== TAB 4: XUẤT EXCEL & IN KHỔ A4 ==================== */
 
+    function syncExportDateOptions(rows) {
+      const dates = [...new Set(rows.map(r => r.ngayThi).filter(Boolean))].sort();
+      const pSel = document.getElementById('printDateFilter');
+      const curP = pSel.value;
+      pSel.innerHTML = '<option value="">Tất cả ngày thi</option>' + dates.map(d =>
+        `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`
+      ).join('');
+      if (dates.includes(curP)) pSel.value = curP;
+    }
+
+    function getFilteredExportAssignments() {
+      const dash = state.dashboard;
+      if (!dash) return [];
+
+      const baseRows = (dash.assignments || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI');
+      syncExportDateOptions(baseRows);
+
+      const selDate = document.getElementById('printDateFilter').value;
+      const selSession = document.getElementById('printSessionFilter').value;
+
+      return baseRows.filter(r => {
+        if (selDate && r.ngayThi !== selDate) return false;
+        if (selSession && String(r.buoi || '').toUpperCase() !== selSession) return false;
+        return true;
+      });
+    }
+
+    function onExportFilterChange() {
+      renderPrintA4Sheet();
+    }
+
+    function formatSessionLabel(buoi) {
+      const code = String(buoi || '').toUpperCase();
+      if (code === 'SANG') return 'Buổi Sáng';
+      if (code === 'CHIEU') return 'Buổi Chiều';
+      return code || '';
+    }
+
+    function formatMatrixCellMark(roleGroup, hasSubstitute, markMode = 'x_only') {
+      const role = String(roleGroup || '').toUpperCase();
+      let mark = 'x';
+      if (markMode === 'by_role') {
+        if (role === 'THU_KY_THU_BAI') mark = 'TK';
+        else if (role === 'HANH_LANG') mark = 'GS';
+        else mark = 'x';
+      }
+      return hasSubstitute ? `${mark}*` : mark;
+    }
+
+    function buildTeacherSessionMatrix(dash, filteredAssignments, markMode = 'x_only') {
+      const staffList = (dash.staff || []).filter(s => s.hoTen);
+
+      const sessionOrder = { SANG: 1, TRUA: 2, CHIEU: 3, TOI: 4 };
+      const colMap = new Map();
+
+      filteredAssignments.forEach(r => {
+        const d = r.ngayThi || '';
+        const s = String(r.buoi || '').toUpperCase();
+        if (!d && !s) return;
+        const key = `${d}__${s}`;
+        if (!colMap.has(key)) {
+          colMap.set(key, { key, date: d, session: s });
+        }
+      });
+
+      const cols = Array.from(colMap.values()).sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return (sessionOrder[a.session] || 99) - (sessionOrder[b.session] || 99);
+      });
+
+      const assignmentByTeacherCol = new Map();
+      const extraTeachersMap = new Map();
+
+      filteredAssignments.forEach(r => {
+        if (!r.hoTen || r.hoTen === 'CHƯA PHÂN CÔNG') return;
+        const tKey = r.maGV || r.hoTen.trim().toLowerCase();
+        const cKey = `${r.ngayThi || ''}__${String(r.buoi || '').toUpperCase()}`;
+
+        if (!assignmentByTeacherCol.has(tKey)) {
+          assignmentByTeacherCol.set(tKey, new Map());
+        }
+        const cMap = assignmentByTeacherCol.get(tKey);
+        if (!cMap.has(cKey)) cMap.set(cKey, []);
+        cMap.get(cKey).push(r);
+
+        const existsInStaff = staffList.some(s =>
+          (r.maGV && s.maGV === r.maGV) || s.hoTen.trim().toLowerCase() === r.hoTen.trim().toLowerCase()
+        );
+        if (!existsInStaff && !extraTeachersMap.has(tKey)) {
+          extraTeachersMap.set(tKey, {
+            maGV: r.maGV || '',
+            hoTen: r.hoTen,
+            toChuyenMon: ''
+          });
+        }
+      });
+
+      const allTeachers = staffList.concat(Array.from(extraTeachersMap.values()));
+
+      const matrixRows = allTeachers.map((gv, idx) => {
+        const tKey = gv.maGV || gv.hoTen.trim().toLowerCase();
+        const cMap = assignmentByTeacherCol.get(tKey) || new Map();
+
+        const cells = {};
+        cols.forEach(c => {
+          const items = cMap.get(c.key) || [];
+          if (!items.length) {
+            cells[c.key] = '';
+          } else {
+            const marks = items.map(it =>
+              formatMatrixCellMark(
+                it.nhomNhiemVu,
+                String(it.trangThaiDoi || '').toUpperCase() === 'COI_THAY',
+                markMode
+              )
+            );
+            cells[c.key] = Array.from(new Set(marks)).join('/');
+          }
+        });
+
+        return {
+          stt: idx + 1,
+          maGV: gv.maGV || '',
+          hoTen: gv.hoTen,
+          toChuyenMon: gv.toChuyenMon || '',
+          cells
+        };
+      });
+
+      return { cols, matrixRows };
+    }
+
+    function renderMatrixPrintSheet(container, dash, filteredAssignments, scopeText, markMode) {
+      const examTitle = ((dash.exams || []).find(e => e.examCode === dash.activeExam) || {}).examName || dash.activeExam;
+      const { cols, matrixRows } = buildTeacherSessionMatrix(dash, filteredAssignments, markMode);
+
+      if (!cols.length) {
+        container.innerHTML = '<p class="text-sm text-slate-500 py-4 text-center">Không có dữ liệu phân công để lập bảng tổng hợp.</p>';
+        return;
+      }
+
+      const dateGroups = [];
+      cols.forEach(c => {
+        let grp = dateGroups.find(g => g.date === c.date);
+        if (!grp) {
+          grp = { date: c.date, sessions: [] };
+          dateGroups.push(grp);
+        }
+        grp.sessions.push(c);
+      });
+
+      const topHeaderHtml = `
+        <tr>
+          <th rowspan="2" class="border border-slate-700 p-1.5 text-center w-10">STT</th>
+          <th rowspan="2" class="border border-slate-700 p-1.5 text-left min-w-[150px]">Giáo viên</th>
+          <th rowspan="2" class="border border-slate-700 p-1.5 text-center w-20">Tổ</th>
+          ${dateGroups.map(g => `
+            <th colspan="${g.sessions.length}" class="border border-slate-700 p-1.5 text-center">${escapeHtml(g.date || 'Chưa rõ ngày')}</th>
+          `).join('')}
+        </tr>
+        <tr>
+          ${cols.map(c => `
+            <th class="border border-slate-700 p-1 text-center w-14">${c.session === 'SANG' ? 'SÁNG' : (c.session === 'CHIEU' ? 'CHIỀU' : escapeHtml(c.session))}</th>
+          `).join('')}
+        </tr>
+      `;
+
+      const bodyHtml = matrixRows.map(row => `
+        <tr>
+          <td class="border border-slate-700 p-1 text-center">${row.stt}</td>
+          <td class="border border-slate-700 p-1 font-medium">${escapeHtml(row.hoTen)}</td>
+          <td class="border border-slate-700 p-1 text-center">${escapeHtml(row.toChuyenMon)}</td>
+          ${cols.map(c => {
+            const val = row.cells[c.key] || '';
+            const isHighlighted = val === 'TK' || val === 'GS' || val.includes('*');
+            return `<td class="border border-slate-700 p-1 text-center ${isHighlighted ? 'font-bold' : ''}">${escapeHtml(val)}</td>`;
+          }).join('')}
+        </tr>
+      `).join('');
+
+      const legendHtml = markMode === 'by_role'
+        ? 'Ký hiệu: <b>x</b> = Coi thi phòng • <b>TK</b> = Thư ký - Thu bài • <b>GS</b> = Giám sát • <b>*</b> = Có ca coi thay'
+        : 'Ký hiệu: <b>x</b> = Có lịch phân công trong buổi • <b>*</b> = Có ca coi thay';
+
+      container.innerHTML = `
+        <div class="text-center mb-3">
+          <div class="text-xs uppercase font-bold tracking-wide">HỘI ĐỒNG COI THI</div>
+          <h2 class="text-base md:text-lg font-bold uppercase mt-1">BẢNG TỔNG HỢP LỊCH COI THI THEO GIÁO VIÊN</h2>
+          <p class="text-xs md:text-sm font-medium text-slate-700">${escapeHtml(examTitle)}${escapeHtml(scopeText)}</p>
+          <p class="text-[11px] text-slate-500 mt-1">${legendHtml}</p>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full border-collapse border border-slate-700 text-[11px]">
+            <thead class="bg-slate-100">${topHeaderHtml}</thead>
+            <tbody>${bodyHtml}</tbody>
+          </table>
+        </div>
+
+        <div class="grid grid-cols-2 gap-8 mt-8 text-xs text-center">
+          <div>
+            <p class="font-semibold">NGƯỜI LẬP BẢNG</p>
+            <p class="italic text-slate-500 mt-1">(Ký và ghi rõ họ tên)</p>
+          </div>
+          <div>
+            <p class="font-semibold">CHỦ TỊCH HỘI ĐỒNG THI</p>
+            <p class="italic text-slate-500 mt-1">(Ký tên, đóng dấu)</p>
+          </div>
+        </div>
+      `;
+    }
+
     function renderPrintA4Sheet() {
       const container = document.getElementById('printA4Container');
       const dash = state.dashboard;
@@ -1175,21 +1400,28 @@
         return;
       }
 
-      const rows = (dash.assignments || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI');
-      const dates = [...new Set(rows.map(r => r.ngayThi).filter(Boolean))].sort();
-      const pSel = document.getElementById('printDateFilter');
-      const curP = pSel.value;
-      pSel.innerHTML = '<option value="">Tất cả ngày thi</option>' + dates.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
-      if (dates.includes(curP)) pSel.value = curP;
-
-      const filtered = curP ? rows.filter(r => r.ngayThi === curP) : rows;
+      const filtered = getFilteredExportAssignments();
+      const selDate = document.getElementById('printDateFilter').value;
+      const selSession = document.getElementById('printSessionFilter').value;
+      const viewMode = document.getElementById('exportViewMode').value;
+      const markMode = document.getElementById('matrixMarkMode').value;
       const examTitle = ((dash.exams || []).find(e => e.examCode === dash.activeExam) || {}).examName || dash.activeExam;
+
+      const scopeParts = [];
+      if (selDate) scopeParts.push(`Ngày: ${selDate}`);
+      if (selSession) scopeParts.push(formatSessionLabel(selSession));
+      const scopeText = scopeParts.length ? ` — ${scopeParts.join(' • ')}` : '';
+
+      if (viewMode === 'matrix') {
+        renderMatrixPrintSheet(container, dash, filtered, scopeText, markMode);
+        return;
+      }
 
       container.innerHTML = `
         <div class="text-center mb-4">
           <div class="text-xs uppercase font-bold tracking-wide">HỘI ĐỒNG COI THI</div>
           <h2 class="text-lg font-bold uppercase mt-1">BẢNG PHÂN CÔNG COI THI CHI TIẾT</h2>
-          <p class="text-sm font-medium text-slate-700">${escapeHtml(examTitle)} ${curP ? '— Ngày: ' + escapeHtml(curP) : ''}</p>
+          <p class="text-sm font-medium text-slate-700">${escapeHtml(examTitle)}${escapeHtml(scopeText)}</p>
         </div>
 
         <table class="w-full border-collapse border border-slate-700 text-xs">
@@ -1206,7 +1438,7 @@
             </tr>
           </thead>
           <tbody>
-            ${filtered.map((r, idx) => `
+            ${filtered.length ? filtered.map((r, idx) => `
               <tr>
                 <td class="border border-slate-700 p-1.5 text-center">${idx + 1}</td>
                 <td class="border border-slate-700 p-1.5">${escapeHtml(r.ngayThi)}</td>
@@ -1217,7 +1449,11 @@
                 <td class="border border-slate-700 p-1.5 font-medium">${escapeHtml(r.hoTen)}</td>
                 <td class="border border-slate-700 p-1.5">${r.trangThaiDoi === 'COI_THAY' ? 'Coi thay (' + escapeHtml(r.hoTenGoc) + ')' : ''}</td>
               </tr>
-            `).join('')}
+            `).join('') : `
+              <tr>
+                <td colspan="8" class="border border-slate-700 p-4 text-center text-slate-500">Không có dữ liệu phân công cho ngày/buổi đã chọn.</td>
+              </tr>
+            `}
           </tbody>
         </table>
 
@@ -1241,8 +1477,29 @@
         return;
       }
 
+      const selDate = document.getElementById('printDateFilter').value;
+      const selSession = document.getElementById('printSessionFilter').value;
+      const markMode = document.getElementById('matrixMarkMode').value;
+      const filteredRows = getFilteredExportAssignments();
+
       const wb = XLSX.utils.book_new();
-      const assignSheetData = (dash.assignments || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI').map(r => ({
+
+      const { cols, matrixRows } = buildTeacherSessionMatrix(dash, filteredRows, markMode);
+      const matrixSheetData = matrixRows.map(row => {
+        const obj = {
+          STT: row.stt,
+          Ma_GV: row.maGV,
+          Giao_vien: row.hoTen,
+          To: row.toChuyenMon
+        };
+        cols.forEach(c => {
+          const sesLabel = c.session === 'SANG' ? 'SANG' : (c.session === 'CHIEU' ? 'CHIEU' : c.session);
+          obj[`${c.date} (${sesLabel})`] = row.cells[c.key] || '';
+        });
+        return obj;
+      });
+
+      const assignSheetData = filteredRows.map(r => ({
         Ma_ky_thi: r.maKyThi,
         Ngay_thi: r.ngayThi,
         Buoi: r.buoi,
@@ -1270,9 +1527,14 @@
         So_lan_coi_thay: s.soLanCoiThay
       }));
 
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(matrixSheetData), 'Tong_hop_Lich_GV');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(assignSheetData), 'Phan_cong_Chi_tiet');
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheetData), 'Tong_hop_Ca');
-      XLSX.writeFile(wb, `Phan_cong_coi_thi_${dash.activeExam || 'ky_thi'}.xlsx`);
+
+      const nameParts = ['Phan_cong_coi_thi', dash.activeExam || 'ky_thi'];
+      if (selDate) nameParts.push(selDate);
+      if (selSession) nameParts.push(selSession);
+      XLSX.writeFile(wb, `${nameParts.join('_')}.xlsx`);
     }
 
     /* ==================== TIỆN ÍCH CHUNG ==================== */
@@ -1318,4 +1580,3 @@
   </script>
 </body>
 </html>
-
