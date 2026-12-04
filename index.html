@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hệ Thống Phân Công Coi Thi Tự Động</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #ffffff !important; margin: 0; padding: 0; }
+      .print-page { box-shadow: none !important; border: none !important; padding: 0 !important; margin: 0 !important; }
+      table { page-break-inside: auto; }
+      tr { page-break-inside: avoid; page-break-after: auto; }
+    }
+    .viet-highlight { background-color: #fef08a; padding: 0 2px; border-radius: 2px; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+  <!-- Thanh điều hướng trên cùng -->
+  <header class="bg-indigo-900 text-white shadow no-print">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight">PHÂN CÔNG COI THI TỰ ĐỘNG</h1>
+        <p class="text-xs text-indigo-200">Tra cứu lịch cá nhân &amp; Điều hành Hội đồng thi</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnModePublic" type="button" onclick="switchTopMode('public')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-700 hover:bg-indigo-600 transition">
+          Tra cứu Giáo viên
+        </button>
+        <button id="btnModeAdmin" type="button" onclick="openAdminLoginOrPanel()" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold transition">
+          Quản trị (Admin)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Thông báo trạng thái -->
+  <div id="toastBanner" class="hidden max-w-7xl mx-auto px-4 pt-3 no-print">
+    <div id="toastBox" class="rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2">
+      <span id="toastText"></span>
+      <button type="button" onclick="hideToast()" class="text-xs underline opacity-75 hover:opacity-100">Đóng</button>
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+    <!-- ==================== PHẦN 1: GIAO DIỆN CÔNG KHAI GIÁO VIÊN ==================== -->
+    <section id="publicSection" class="space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pb-4 border-b border-slate-100">
+          <div>
+            <h2 class="text-base md:text-lg font-bold text-slate-900">Tra cứu lịch coi thi cá nhân</h2>
+            <p class="text-xs md:text-sm text-slate-500">Gõ họ tên (có dấu hoặc không dấu) và chọn tên trong danh sách gợi ý để xem lịch của bạn.</p>
+          </div>
+          <div id="publicStatusBadges" class="flex flex-wrap gap-2 text-xs"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+          <div>
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Kỳ thi</label>
+            <select id="pubExamSelect" onchange="onTeacherSearchInput()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">-- Tất cả kỳ thi --</option>
+            </select>
+          </div>
+          <div id="pubSearchWrapper" class="md:col-span-2 relative">
+            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Họ tên giáo viên (gõ không dấu cũng được)</label>
+            <input
+              id="pubNameInput"
+              type="text"
+              autocomplete="off"
+              placeholder="Ví dụ: nguyen thi chinh, thu hang, hai..."
+              oninput="onTeacherSearchInput()"
+              class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            />
+            <div id="pubSuggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-64 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Khung hiển thị lịch cá nhân của giáo viên được chọn -->
+      <div id="pubResultCard" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h3 id="pubSelectedTitle" class="text-base font-bold text-indigo-900"></h3>
+            <p id="pubSelectedSubtitle" class="text-xs text-slate-500"></p>
+          </div>
+          <span id="pubRoomNoticeBadge" class="text-xs px-3 py-1 rounded-full font-medium"></span>
+        </div>
+
+        <div id="pubScheduleBody" class="mt-4 overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- ==================== PHẦN 2: GIAO DIỆN QUẢN TRỊ ADMIN ==================== -->
+    <section id="adminSection" class="hidden space-y-4">
+      <!-- Thanh điều khiển chung của Admin -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold uppercase text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">Chế độ Admin</span>
+          <select id="adminExamSelect" onchange="loadAdminDashboard(this.value)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+            <option value="">-- Chọn kỳ thi --</option>
+          </select>
+          <button type="button" onclick="loadAdminDashboard(document.getElementById('adminExamSelect').value)" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold">
+            Tải lại dữ liệu
+          </button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3 text-xs">
+          <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+            <input id="chkAllowLookup" type="checkbox" onchange="savePublishSettings()" class="rounded text-indigo-600" />
+            <span>Mở tra cứu GV</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
+            <input id="chkShowRooms" type="checkbox" onchange="savePublishSettings()" class="rounded text-indigo-600" />
+            <span>Công bố Phòng &amp; Vị trí</span>
+          </label>
+          <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">
+            Khóa Admin
+          </button>
+        </div>
+      </div>
+
+      <!-- Các tab chức năng Admin -->
+      <div class="flex flex-wrap gap-2 no-print">
+        <button type="button" onclick="switchAdminTab('setup')" id="tabBtn_setup" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-900 text-white">
+          1. Thiết lập Kỳ thi &amp; Xếp lịch
+        </button>
+        <button type="button" onclick="switchAdminTab('schedule')" id="tabBtn_schedule" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50">
+          2. Bảng phân công &amp; Coi thay
+        </button>
+        <button type="button" onclick="switchAdminTab('staff')" id="tabBtn_staff" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50">
+          3. Nhân sự &amp; Đổi vai trò
+        </button>
+        <button type="button" onclick="switchAdminTab('export')" id="tabBtn_export" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50">
+          4. Xuất Excel &amp; In A4
+        </button>
+      </div>
+
+      <!-- TAB 1: THIẾT LẬP KỲ THI & PHÂN CÔNG TỰ ĐỘNG -->
+      <div id="adminTab_setup" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5 no-print">
+        <div class="border-b border-slate-100 pb-3">
+          <h3 class="text-base font-bold text-slate-900">Tạo / Cấu hình lịch thi nhiều ngày &amp; Khóa đội ngũ theo buổi</h3>
+          <p class="text-xs text-slate-500">Nhập tên kỳ thi, khoảng ngày thi liên tiếp, bật/tắt buổi Sáng/Chiều, chọn số ca/môn trong buổi, số phòng, số GT, tùy chọn Thư ký - Thu bài &amp; Hành lang (`0` nếu không dùng).</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Mã kỳ thi</label>
+            <input id="cfgExamCode" type="text" placeholder="HK1_2026_2027" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Tên kỳ thi</label>
+            <input id="cfgExamName" type="text" placeholder="Kiểm tra Học kỳ 1 (2026 - 2027)" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Khóa đội ngũ theo buổi</label>
+            <select id="cfgLockSession" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="CO">CÓ (Sáng dùng người sáng, Chiều dùng người chiều)</option>
+              <option value="KHONG">KHÔNG (Chia độc lập từng ca)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Từ ngày</label>
+            <input id="cfgStartDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Đến ngày</label>
+            <input id="cfgEndDate" type="date" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Buổi áp dụng</label>
+            <div class="flex items-center gap-3 pt-2 text-sm">
+              <label class="inline-flex items-center gap-1"><input id="cfgHasMorning" type="checkbox" checked /> Sáng</label>
+              <label class="inline-flex items-center gap-1"><input id="cfgHasAfternoon" type="checkbox" checked /> Chiều</label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Số ca/môn mỗi buổi</label>
+            <select id="cfgShiftsPerSession" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="1">1 ca/môn</option>
+              <option value="2" selected>2 ca/môn</option>
+              <option value="3">3 ca/môn</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button type="button" onclick="generateDraftConfigRows()" class="w-full px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">
+              Sinh khung ca thi
+            </button>
+          </div>
+        </div>
+
+        <!-- Bảng chi tiết từng ca/môn -->
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="min-w-full text-xs md:text-sm">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="p-2 text-left">Ngày</th>
+                <th class="p-2 text-left">Buổi</th>
+                <th class="p-2 text-center">Ca</th>
+                <th class="p-2 text-left">Môn / Ca thi</th>
+                <th class="p-2 text-left">Giờ thi</th>
+                <th class="p-2 text-center">Số phòng</th>
+                <th class="p-2 text-center">GT/phòng</th>
+                <th class="p-2 text-left">Vị trí GT</th>
+                <th class="p-2 text-center">Thư ký - Thu bài</th>
+                <th class="p-2 text-center">Hành lang</th>
+                <th class="p-2 text-center">Xóa</th>
+              </tr>
+            </thead>
+            <tbody id="draftConfigTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+          <button type="button" onclick="addSingleDraftRow()" class="px-4 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-sm font-semibold">
+            + Thêm dòng môn/ca
+          </button>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="saveDraftConfigToSheet()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold">
+              Lưu cấu hình lên Sheet
+            </button>
+            <button type="button" onclick="runAutoAssign()" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow">
+              Lưu &amp; Phân công tự động
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: BẢNG PHÂN CÔNG HOÀN THIỆN & COI THI THAY -->
+      <div id="adminTab_schedule" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Bảng phân công chi tiết &amp; Điều chỉnh / Coi thi thay</h3>
+            <p class="text-xs text-slate-500">Hiển thị đầy đủ Phòng thi, GT1, GT2, Giám thị hành lang, Thư ký - Thu bài. Bấm "Coi thay" để đổi người nhanh.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <select id="fltDate" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="">Tất cả ngày</option>
+            </select>
+            <select id="fltSession" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="">Tất cả buổi</option>
+              <option value="SANG">Buổi Sáng</option>
+              <option value="CHIEU">Buổi Chiều</option>
+            </select>
+            <select id="fltShift" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="">Tất cả ca</option>
+            </select>
+            <button type="button" onclick="runAutoAssign()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+              Chạy lại phân công
+            </button>
+          </div>
+        </div>
+
+        <div id="adminAssignmentsContainer" class="overflow-x-auto"></div>
+      </div>
+
+      <!-- TAB 3: QUẢN LÝ NHÂN SỰ & ĐỔI VAI TRÒ / BÁO NGHỈ -->
+      <div id="adminTab_staff" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-6 no-print">
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Đổi vai trò &amp; Báo nghỉ theo Buổi / Ca</h3>
+              <p class="text-xs text-slate-500">Áp dụng riêng cho kỳ thi/buổi/ca được chọn (ví dụ chuyển sang `THU_KY_THU_BAI`, `HANH_LANG`, `COI_THI` hoặc `NGHI`).</p>
+            </div>
+            <div class="flex gap-2">
+              <button type="button" onclick="addOverrideRow()" class="px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-semibold hover:bg-slate-50">+ Thêm điều chỉnh</button>
+              <button type="button" onclick="saveOverridesToSheet()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Lưu điều chỉnh</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="min-w-full text-xs md:text-sm">
+              <thead class="bg-slate-100 text-slate-700">
+                <tr>
+                  <th class="p-2 text-left">Ngày thi</th>
+                  <th class="p-2 text-left">Buổi</th>
+                  <th class="p-2 text-left">Ca (ALL/1/2/3)</th>
+                  <th class="p-2 text-left">Giáo viên</th>
+                  <th class="p-2 text-left">Vai trò áp dụng</th>
+                  <th class="p-2 text-left">Ghi chú</th>
+                  <th class="p-2 text-center">Xóa</th>
+                </tr>
+              </thead>
+              <tbody id="overridesTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="space-y-3 pt-4 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-base font-bold text-slate-900">Danh sách giáo viên &amp; Vai trò mặc định (<span id="staffCountLabel">0</span> người)</h3>
+              <p class="text-xs text-slate-500">Chỉnh vai trò mặc định hoặc trạng thái (`SAN_SANG` / `NGHI_DAI_HAN`) rồi bấm lưu.</p>
+            </div>
+            <button type="button" onclick="saveStaffToSheet()" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+              Lưu danh sách nhân sự
+            </button>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-96">
+            <table class="min-w-full text-xs md:text-sm">
+              <thead class="bg-slate-100 text-slate-700 sticky top-0">
+                <tr>
+                  <th class="p-2 text-left">Mã GV</th>
+                  <th class="p-2 text-left">Họ tên</th>
+                  <th class="p-2 text-left">Tổ</th>
+                  <th class="p-2 text-left">Vai trò mặc định</th>
+                  <th class="p-2 text-left">Trạng thái</th>
+                  <th class="p-2 text-left">Ghi chú</th>
+                </tr>
+              </thead>
+              <tbody id="staffTbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: XUẤT EXCEL & IN PDF KHỔ A4 -->
+      <div id="adminTab_export" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 no-print">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Xuất Excel &amp; Biểu mẫu in khổ A4</h3>
+            <p class="text-xs text-slate-500">Tải file Excel (.xlsx) đầy đủ hoặc mở khung in chuẩn khổ giấy A4 (lưu PDF trực tiếp từ hộp thoại in).</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <select id="printDateFilter" onchange="renderPrintA4Sheet()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+              <option value="">Tất cả ngày thi</option>
+            </select>
+            <button type="button" onclick="exportExcelWorkbook()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
+              Xuất file Excel (.xlsx)
+            </button>
+            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-bold">
+              In / Lưu PDF khổ A4
+            </button>
+          </div>
+        </div>
+
+        <div id="printA4Container" class="print-page bg-white text-slate-900 p-4 md:p-6 border border-slate-200 rounded-xl"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal đăng nhập mật khẩu Admin -->
+  <div id="adminLoginModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div>
+        <h3 class="text-lg font-bold text-slate-900">Đăng nhập Quản trị (Admin)</h3>
+        <p class="text-xs text-slate-500 mt-1">Nhập mật khẩu Admin để mở khóa xếp lịch, điều chỉnh, coi thi thay và xuất file.</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu Admin</label>
+        <input id="adminPassInput" type="password" onkeydown="if(event.key==='Enter') submitAdminLogin()" placeholder="Nhập mật khẩu..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeAdminLoginModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium">Hủy</button>
+        <button type="button" onclick="submitAdminLogin()" class="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold">Xác nhận</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal đổi người / Coi thi thay -->
+  <div id="subModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Coi thi thay / Đổi nhân sự</h3>
+        <p id="subTargetInfo" class="text-xs text-slate-500 mt-1"></p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Chọn giáo viên thay thế (đang rảnh đúng ca)</label>
+        <select id="subCandidateSelect" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white"></select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeSubModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium">Hủy</button>
+        <button type="button" onclick="confirmSubstitute()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">Lưu người thay</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbwsels5IFzZ_ASbd8exaiHcQYcHYP4gifkk9O3tDCgeXQl5VOq9etMGRjQ1GwOTzGD3/exec';
+
+    const state = {
+      adminPass: sessionStorage.getItem('EXAM_ADMIN_PASS') || '',
+      isAdminAuthenticated: false,
+      publicMeta: null,
+      searchTimer: null,
+      lastSearchData: null,
+      selectedTeacherKey: '',
+      dashboard: null,
+      draftRows: [],
+      pendingSubRow: null
+    };
+
+    function showToast(msg, type = 'info') {
+      const banner = document.getElementById('toastBanner');
+      const box = document.getElementById('toastBox');
+      const text = document.getElementById('toastText');
+      text.textContent = msg;
+      box.className = 'rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2 ' + (
+        type === 'error'
+          ? 'bg-rose-50 text-rose-800 border-rose-200'
+          : type === 'success'
+          ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+          : 'bg-indigo-50 text-indigo-900 border-indigo-200'
+      );
+      banner.classList.remove('hidden');
+    }
+
+    function hideToast() {
+      document.getElementById('toastBanner').classList.add('hidden');
+    }
+
+    function normalizeVN(str) {
+      return String(str || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/đ/g, 'd')
+        .replace(/Đ/g, 'D')
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    async function callApi(action, payload = {}, needAdmin = false) {
+      const body = Object.assign({}, payload, { action });
+      if (needAdmin) {
+        body.adminPass = state.adminPass;
+      }
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        if (json.code === 'UNAUTHORIZED') {
+          state.isAdminAuthenticated = false;
+          sessionStorage.removeItem('EXAM_ADMIN_PASS');
+        }
+        throw new Error(json.message || 'Lỗi xử lý từ máy chủ.');
+      }
+      return json.data;
+    }
+
+    async function initApp() {
+      try {
+        const meta = await callApi('getPublicMeta');
+        state.publicMeta = meta;
+        renderPublicMetaBadges();
+        populateExamDropdowns(meta.exams || []);
+      } catch (err) {
+        showToast('Không kết nối được Apps Script: ' + err.message, 'error');
+      }
+    }
+
+    function renderPublicMetaBadges() {
+      const m = state.publicMeta || {};
+      const wrap = document.getElementById('publicStatusBadges');
+      wrap.innerHTML = `
+        <span class="px-3 py-1 rounded-full font-medium ${m.allowTeacherLookup ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
+          ${m.allowTeacherLookup ? 'Đang mở tra cứu' : 'Tạm khóa tra cứu'}
+        </span>
+        <span class="px-3 py-1 rounded-full font-medium ${m.showRoomDetails ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">
+          ${m.showRoomDetails ? 'Đã công bố Phòng & Vị trí' : 'Đang ẩn Phòng & Vị trí'}
+        </span>
+      `;
+    }
+
+    function populateExamDropdowns(exams) {
+      const pubSel = document.getElementById('pubExamSelect');
+      const curPub = pubSel.value;
+      pubSel.innerHTML = '<option value="">-- Tất cả kỳ thi --</option>' + exams.map(e =>
+        `<option value="${escapeAttr(e.examCode)}">${escapeHtml(e.examName)} (${escapeHtml(e.examCode)})</option>`
+      ).join('');
+      if (curPub) pubSel.value = curPub;
+
+      const admSel = document.getElementById('adminExamSelect');
+      const curAdm = admSel.value;
+      admSel.innerHTML = '<option value="">-- Chọn kỳ thi --</option>' + exams.map(e =>
+        `<option value="${escapeAttr(e.examCode)}">${escapeHtml(e.examName)} (${escapeHtml(e.examCode)})</option>`
+      ).join('');
+      if (curAdm) admSel.value = curAdm;
+      else if (exams[0]) admSel.value = exams[0].examCode;
+    }
+
+    /* ==================== TRA CỨU GIÁO VIÊN ==================== */
+
+    function onTeacherSearchInput() {
+      clearTimeout(state.searchTimer);
+      const q = document.getElementById('pubNameInput').value.trim();
+      const examCode = document.getElementById('pubExamSelect').value;
+
+      if (q.length < 2) {
+        document.getElementById('pubSuggestions').classList.add('hidden');
+        return;
+      }
+
+      state.searchTimer = setTimeout(async () => {
+        try {
+          const data = await callApi('searchTeacherSchedule', { name: q, examCode });
+          state.lastSearchData = data;
+          if (!data.allowed) {
+            document.getElementById('pubSuggestions').classList.add('hidden');
+            showToast(data.message || 'Hệ thống đang tạm khóa tra cứu.', 'error');
+            return;
+          }
+          renderTeacherSuggestions(data.matches || [], q);
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      }, 220);
+    }
+
+    function renderTeacherSuggestions(matches, rawQuery) {
+      const box = document.getElementById('pubSuggestions');
+      if (!matches.length) {
+        box.innerHTML = '<div class="p-3 text-sm text-slate-500">Không tìm thấy giáo viên phù hợp.</div>';
+        box.classList.remove('hidden');
+        return;
+      }
+
+      const normQ = normalizeVN(rawQuery);
+      box.innerHTML = matches.map(m => {
+        const key = m.maGV || m.hoTen;
+        const label = `${m.hoTen}${m.toChuyenMon ? ' - Tổ ' + m.toChuyenMon : ''} (${m.maGV || 'GV'})`;
+        return `
+          <button type="button" onclick="selectTeacherFromSuggestion('${escapeAttr(key)}', '${escapeAttr(m.hoTen)}')" class="w-full text-left px-4 py-2.5 hover:bg-indigo-50 flex items-center justify-between text-sm border-b border-slate-50 last:border-b-0">
+            <span>${highlightMatch(label, normQ)}</span>
+            <span class="text-xs text-indigo-600 font-semibold">Xem lịch</span>
+          </button>
+        `;
+      }).join('');
+      box.classList.remove('hidden');
+    }
+
+    function highlightMatch(text, normQuery) {
+      if (!normQuery) return escapeHtml(text);
+      const normText = normalizeVN(text);
+      const idx = normText.indexOf(normQuery);
+      if (idx === -1) return escapeHtml(text);
+      const before = escapeHtml(text.slice(0, idx));
+      const mid = escapeHtml(text.slice(idx, idx + normQuery.length));
+      const after = escapeHtml(text.slice(idx + normQuery.length));
+      return `${before}<span class="viet-highlight">${mid}</span>${after}`;
+    }
+
+    function selectTeacherFromSuggestion(key, fullName) {
+      document.getElementById('pubNameInput').value = fullName;
+      document.getElementById('pubSuggestions').classList.add('hidden');
+      state.selectedTeacherKey = key;
+      renderSelectedTeacherSchedule(key, fullName);
+    }
+
+    function renderSelectedTeacherSchedule(key, fullName) {
+      const data = state.lastSearchData;
+      if (!data) return;
+      const person = (data.matches || []).find(m => (m.maGV || m.hoTen) === key) || { hoTen: fullName, maGV: '', toChuyenMon: '' };
+      const items = (data.schedulesByTeacher && data.schedulesByTeacher[key]) || [];
+      const showRooms = Boolean(data.showRoomDetails);
+
+      const card = document.getElementById('pubResultCard');
+      card.classList.remove('hidden');
+      document.getElementById('pubSelectedTitle').textContent = `Lịch làm nhiệm vụ: ${person.hoTen}`;
+      document.getElementById('pubSelectedSubtitle').textContent = `${person.maGV ? 'Mã: ' + person.maGV : ''} ${person.toChuyenMon ? '• Tổ: ' + person.toChuyenMon : ''} • Tổng: ${items.length} ca`;
+
+      const badge = document.getElementById('pubRoomNoticeBadge');
+      badge.textContent = showRooms ? 'Đã mở hiển thị Phòng & Vị trí' : 'Đang ẩn Phòng & Vị trí (chờ mở công bố)';
+      badge.className = 'text-xs px-3 py-1 rounded-full font-medium ' + (
+        showRooms ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+      );
+
+      const body = document.getElementById('pubScheduleBody');
+      if (!items.length) {
+        body.innerHTML = '<p class="text-sm text-slate-500 py-4">Chưa có ca phân công nào cho giáo viên này.</p>';
+        return;
+      }
+
+      body.innerHTML = `
+        <table class="min-w-full text-xs md:text-sm border border-slate-200 rounded-xl overflow-hidden">
+          <thead class="bg-slate-100 text-slate-700">
+            <tr>
+              <th class="p-2.5 text-left">Ngày thi</th>
+              <th class="p-2.5 text-left">Buổi</th>
+              <th class="p-2.5 text-center">Ca</th>
+              <th class="p-2.5 text-left">Môn / Ca thi</th>
+              <th class="p-2.5 text-left">Nhiệm vụ</th>
+              <th class="p-2.5 text-left">Phòng / Khu vực</th>
+              <th class="p-2.5 text-left">Vị trí</th>
+              <th class="p-2.5 text-center">Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${items.map(it => `
+              <tr class="hover:bg-slate-50">
+                <td class="p-2.5 font-medium">${escapeHtml(it.date)}</td>
+                <td class="p-2.5">${it.session === 'SANG' ? 'Buổi Sáng' : 'Buổi Chiều'}</td>
+                <td class="p-2.5 text-center">Ca ${escapeHtml(it.shiftNo)}</td>
+                <td class="p-2.5 font-semibold text-slate-900">${escapeHtml(it.subject)}</td>
+                <td class="p-2.5">${formatRoleGroup(it.roleGroup)}</td>
+                <td class="p-2.5 ${showRooms ? 'font-medium text-indigo-900' : 'text-amber-700 italic'}">${escapeHtml(it.roomOrArea)}</td>
+                <td class="p-2.5 ${showRooms ? '' : 'text-amber-700 italic'}">${escapeHtml(it.position)}</td>
+                <td class="p-2.5 text-center">
+                  ${it.isSubstitute
+                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">Coi thay</span>'
+                    : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs">Chính thức</span>'}
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function formatRoleGroup(code) {
+      const map = {
+        COI_THI: 'Giám thị coi thi',
+        THU_KY_THU_BAI: 'Thư ký - Thu bài',
+        HANH_LANG: 'Giám thị hành lang'
+      };
+      return map[code] || code;
+    }
+
+    /* ==================== CHẾ ĐỘ ADMIN & ĐĂNG NHẬP ==================== */
+
+    function switchTopMode(mode) {
+      const isPub = mode === 'public';
+      document.getElementById('publicSection').classList.toggle('hidden', !isPub);
+      document.getElementById('adminSection').classList.toggle('hidden', isPub);
+    }
+
+    function openAdminLoginOrPanel() {
+      if (state.isAdminAuthenticated) {
+        switchTopMode('admin');
+        if (!state.dashboard) {
+          loadAdminDashboard(document.getElementById('adminExamSelect').value);
+        }
+        return;
+      }
+      if (state.adminPass) {
+        verifyPassAndOpen(state.adminPass, true);
+      } else {
+        document.getElementById('adminPassInput').value = '';
+        document.getElementById('adminLoginModal').classList.remove('hidden');
+        setTimeout(() => document.getElementById('adminPassInput').focus(), 80);
+      }
+    }
+
+    function closeAdminLoginModal() {
+      document.getElementById('adminLoginModal').classList.add('hidden');
+    }
+
+    async function submitAdminLogin() {
+      const pass = document.getElementById('adminPassInput').value.trim();
+      if (!pass) {
+        showToast('Vui lòng nhập mật khẩu Admin.', 'error');
+        return;
+      }
+      await verifyPassAndOpen(pass, false);
+    }
+
+    async function verifyPassAndOpen(pass, silentFail) {
+      try {
+        state.adminPass = pass;
+        const res = await callApi('verifyAdmin', {}, true);
+        if (res.verified) {
+          state.isAdminAuthenticated = true;
+          sessionStorage.setItem('EXAM_ADMIN_PASS', pass);
+          closeAdminLoginModal();
+          switchTopMode('admin');
+          await loadAdminDashboard(document.getElementById('adminExamSelect').value);
+          showToast('Đã mở khóa khu vực Quản trị Admin.', 'success');
+        }
+      } catch (err) {
+        state.adminPass = '';
+        sessionStorage.removeItem('EXAM_ADMIN_PASS');
+        if (!silentFail) {
+          showToast(err.message || 'Mật khẩu không đúng.', 'error');
+        } else {
+          document.getElementById('adminLoginModal').classList.remove('hidden');
+        }
+      }
+    }
+
+    function logoutAdmin() {
+      state.isAdminAuthenticated = false;
+      state.adminPass = '';
+      sessionStorage.removeItem('EXAM_ADMIN_PASS');
+      switchTopMode('public');
+      showToast('Đã khóa chế độ Admin.', 'info');
+    }
+
+    function switchAdminTab(tabName) {
+      const tabs = ['setup', 'schedule', 'staff', 'export'];
+      tabs.forEach(t => {
+        document.getElementById('adminTab_' + t).classList.toggle('hidden', t !== tabName);
+        const btn = document.getElementById('tabBtn_' + t);
+        if (t === tabName) {
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-900 text-white';
+        } else {
+          btn.className = 'admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50';
+        }
+      });
+      if (tabName === 'schedule') renderAdminAssignments();
+      if (tabName === 'export') renderPrintA4Sheet();
+    }
+
+    async function loadAdminDashboard(examCode) {
+      try {
+        const data = await callApi('getAdminDashboard', { examCode }, true);
+        state.dashboard = data;
+        populateExamDropdowns(data.exams || []);
+        if (data.activeExam) {
+          document.getElementById('adminExamSelect').value = data.activeExam;
+          document.getElementById('cfgExamCode').value = data.activeExam;
+          const matchedExam = (data.exams || []).find(e => e.examCode === data.activeExam);
+          document.getElementById('cfgExamName').value = matchedExam ? matchedExam.examName : data.activeExam;
+        }
+        document.getElementById('chkAllowLookup').checked = Boolean(data.settings && data.settings.allowTeacherLookup);
+        document.getElementById('chkShowRooms').checked = Boolean(data.settings && data.settings.showRoomDetails);
+
+        state.draftRows = (data.configRows || []).map(r => Object.assign({}, r));
+        renderDraftConfigTable();
+        renderStaffTable();
+        renderOverridesTable();
+        populateAssignmentFilters();
+        renderAdminAssignments();
+        renderPrintA4Sheet();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function savePublishSettings() {
+      try {
+        const allowTeacherLookup = document.getElementById('chkAllowLookup').checked;
+        const showRoomDetails = document.getElementById('chkShowRooms').checked;
+        await callApi('updateAdminSettings', {
+          settings: { allowTeacherLookup, showRoomDetails }
+        }, true);
+        state.publicMeta = Object.assign({}, state.publicMeta, { allowTeacherLookup, showRoomDetails });
+        renderPublicMetaBadges();
+        showToast('Đã cập nhật trạng thái công bố cho giáo viên.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    /* ==================== TAB 1: THIẾT LẬP KỲ THI & PHÂN CÔNG ==================== */
+
+    function generateDraftConfigRows() {
+      const code = document.getElementById('cfgExamCode').value.trim() || 'KY_THI_MOI';
+      const name = document.getElementById('cfgExamName').value.trim() || code;
+      const startStr = document.getElementById('cfgStartDate').value;
+      const endStr = document.getElementById('cfgEndDate').value || startStr;
+      const hasM = document.getElementById('cfgHasMorning').checked;
+      const hasA = document.getElementById('cfgHasAfternoon').checked;
+      const shiftsCount = Number(document.getElementById('cfgShiftsPerSession').value || 2);
+      const lockSession = document.getElementById('cfgLockSession').value;
+
+      if (!startStr) {
+        showToast('Vui lòng chọn ngày thi.', 'error');
+        return;
+      }
+
+      const dates = enumerateDates(startStr, endStr);
+      if (!dates.length) {
+        showToast('Khoảng ngày thi không hợp lệ.', 'error');
+        return;
+      }
+
+      const sessions = [];
+      if (hasM) sessions.push('SANG');
+      if (hasA) sessions.push('CHIEU');
+      if (!sessions.length) {
+        showToast('Vui lòng chọn ít nhất Buổi Sáng hoặc Buổi Chiều.', 'error');
+        return;
+      }
+
+      const rows = [];
+      dates.forEach(d => {
+        sessions.forEach(buoi => {
+          for (let c = 1; c <= shiftsCount; c++) {
+            rows.push({
+              maKyThi: code,
+              tenKyThi: name,
+              ngayThi: d,
+              buoi: buoi,
+              caSo: c,
+              tenMonCa: `Ca ${c}`,
+              gioThi: buoi === 'SANG' ? `07:${(c - 1) * 30 + 30}` : `14:${(c - 1) * 30 + 0}`,
+              soPhong: 10,
+              soGTPhong: 2,
+              nhanViTriGT: 'GT1, GT2',
+              soThuKy: 2,
+              soHanhLang: 0,
+              khoaDoiNguBuoi: lockSession
+            });
+          }
+        });
+      });
+
+      state.draftRows = rows;
+      renderDraftConfigTable();
+      showToast(`Đã sinh ${rows.length} dòng ca thi. Chỉnh số phòng, số GT, thư ký/hành lang rồi bấm Lưu & Phân công tự động.`, 'info');
+    }
+
+    function addSingleDraftRow() {
+      const code = document.getElementById('cfgExamCode').value.trim() || 'KY_THI_MOI';
+      const name = document.getElementById('cfgExamName').value.trim() || code;
+      const d = document.getElementById('cfgStartDate').value || '2026-12-22';
+      const lockSession = document.getElementById('cfgLockSession').value;
+      state.draftRows.push({
+        maKyThi: code,
+        tenKyThi: name,
+        ngayThi: d,
+        buoi: 'SANG',
+        caSo: state.draftRows.length + 1,
+        tenMonCa: 'Môn thi mới',
+        gioThi: '',
+        soPhong: 10,
+        soGTPhong: 2,
+        nhanViTriGT: 'GT1, GT2',
+        soThuKy: 2,
+        soHanhLang: 0,
+        khoaDoiNguBuoi: lockSession
+      });
+      renderDraftConfigTable();
+    }
+
+    function removeDraftRow(idx) {
+      state.draftRows.splice(idx, 1);
+      renderDraftConfigTable();
+    }
+
+    function renderDraftConfigTable() {
+      const tbody = document.getElementById('draftConfigTbody');
+      if (!state.draftRows.length) {
+        tbody.innerHTML = '<tr><td colspan="11" class="p-4 text-center text-slate-500">Chưa có dòng cấu hình nào. Chọn ngày &amp; buổi rồi bấm "Sinh khung ca thi".</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = state.draftRows.map((r, i) => `
+        <tr>
+          <td class="p-1.5"><input type="date" value="${escapeAttr(r.ngayThi)}" onchange="state.draftRows[${i}].ngayThi=this.value" class="border rounded px-2 py-1 text-xs" /></td>
+          <td class="p-1.5">
+            <select onchange="state.draftRows[${i}].buoi=this.value" class="border rounded px-2 py-1 text-xs bg-white">
+              <option value="SANG" ${r.buoi === 'SANG' ? 'selected' : ''}>Sáng</option>
+              <option value="CHIEU" ${r.buoi === 'CHIEU' ? 'selected' : ''}>Chiều</option>
+            </select>
+          </td>
+          <td class="p-1.5 text-center"><input type="number" min="1" value="${Number(r.caSo || 1)}" onchange="state.draftRows[${i}].caSo=Number(this.value)" class="w-14 border rounded px-1.5 py-1 text-xs text-center" /></td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(r.tenMonCa)}" onchange="state.draftRows[${i}].tenMonCa=this.value" class="w-28 border rounded px-2 py-1 text-xs" /></td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(r.gioThi)}" onchange="state.draftRows[${i}].gioThi=this.value" class="w-24 border rounded px-2 py-1 text-xs" /></td>
+          <td class="p-1.5 text-center"><input type="number" min="0" value="${Number(r.soPhong || 0)}" onchange="state.draftRows[${i}].soPhong=Number(this.value)" class="w-16 border rounded px-1.5 py-1 text-xs text-center" /></td>
+          <td class="p-1.5 text-center"><input type="number" min="1" value="${Number(r.soGTPhong || 1)}" onchange="state.draftRows[${i}].soGTPhong=Number(this.value)" class="w-14 border rounded px-1.5 py-1 text-xs text-center" /></td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(r.nhanViTriGT)}" onchange="state.draftRows[${i}].nhanViTriGT=this.value" class="w-24 border rounded px-2 py-1 text-xs" /></td>
+          <td class="p-1.5 text-center"><input type="number" min="0" value="${Number(r.soThuKy || 0)}" onchange="state.draftRows[${i}].soThuKy=Number(this.value)" class="w-16 border rounded px-1.5 py-1 text-xs text-center" /></td>
+          <td class="p-1.5 text-center"><input type="number" min="0" value="${Number(r.soHanhLang || 0)}" onchange="state.draftRows[${i}].soHanhLang=Number(this.value)" class="w-16 border rounded px-1.5 py-1 text-xs text-center" /></td>
+          <td class="p-1.5 text-center"><button type="button" onclick="removeDraftRow(${i})" class="text-rose-600 hover:underline text-xs font-semibold">Xóa</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function syncDraftMetaBeforeSave() {
+      const code = document.getElementById('cfgExamCode').value.trim();
+      const name = document.getElementById('cfgExamName').value.trim() || code;
+      const lockSession = document.getElementById('cfgLockSession').value;
+      if (!code) throw new Error('Vui lòng nhập Mã kỳ thi.');
+      state.draftRows.forEach(r => {
+        r.maKyThi = code;
+        r.tenKyThi = name;
+        r.khoaDoiNguBuoi = lockSession;
+      });
+      return code;
+    }
+
+    async function saveDraftConfigToSheet() {
+      try {
+        const code = syncDraftMetaBeforeSave();
+        await callApi('saveExamConfig', { rows: state.draftRows, replaceExam: true }, true);
+        showToast(`Đã lưu cấu hình kỳ thi "${code}".`, 'success');
+        await loadAdminDashboard(code);
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function runAutoAssign() {
+      try {
+        let code = document.getElementById('adminExamSelect').value.trim();
+        if (state.draftRows.length > 0 && document.getElementById('cfgExamCode').value.trim()) {
+          code = syncDraftMetaBeforeSave();
+          await callApi('saveExamConfig', { rows: state.draftRows, replaceExam: true }, true);
+        }
+        if (!code) throw new Error('Vui lòng chọn hoặc nhập Mã kỳ thi.');
+
+        const res = await callApi('autoAssignExam', { examCode: code }, true);
+        await loadAdminDashboard(code);
+        switchAdminTab('schedule');
+
+        if (res.warnings && res.warnings.length) {
+          showToast(`Đã phân công (${res.assignedCount} vị trí). Lưu ý: ${res.warnings.join(' | ')}`, 'info');
+        } else {
+          showToast(`Phân công tự động hoàn tất (${res.assignedCount} vị trí).`, 'success');
+        }
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    /* ==================== TAB 2: BẢNG PHÂN CÔNG & COI THI THAY ==================== */
+
+    function populateAssignmentFilters() {
+      const rows = (state.dashboard && state.dashboard.assignments) || [];
+      const dates = [...new Set(rows.map(r => r.ngayThi).filter(Boolean))].sort();
+      const shifts = [...new Set(rows.map(r => String(r.caSo)).filter(Boolean))].sort((a, b) => Number(a) - Number(b));
+
+      const dSel = document.getElementById('fltDate');
+      const curD = dSel.value;
+      dSel.innerHTML = '<option value="">Tất cả ngày</option>' + dates.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
+      if (dates.includes(curD)) dSel.value = curD;
+
+      const sSel = document.getElementById('fltShift');
+      const curS = sSel.value;
+      sSel.innerHTML = '<option value="">Tất cả ca</option>' + shifts.map(s => `<option value="${escapeAttr(s)}">Ca ${escapeHtml(s)}</option>`).join('');
+      if (shifts.includes(curS)) sSel.value = curS;
+    }
+
+    function renderAdminAssignments() {
+      const container = document.getElementById('adminAssignmentsContainer');
+      const allRows = ((state.dashboard && state.dashboard.assignments) || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI');
+
+      const fDate = document.getElementById('fltDate').value;
+      const fSession = document.getElementById('fltSession').value;
+      const fShift = document.getElementById('fltShift').value;
+
+      const filtered = allRows.filter(r => {
+        if (fDate && r.ngayThi !== fDate) return false;
+        if (fSession && r.buoi !== fSession) return false;
+        if (fShift && String(r.caSo) !== String(fShift)) return false;
+        return true;
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = '<p class="text-sm text-slate-500 py-6 text-center">Chưa có dữ liệu phân công cho bộ lọc hiện tại.</p>';
+        return;
+      }
+
+      container.innerHTML = `
+        <table class="min-w-full text-xs md:text-sm border border-slate-200 rounded-xl overflow-hidden">
+          <thead class="bg-slate-100 text-slate-700">
+            <tr>
+              <th class="p-2 text-left">Ngày</th>
+              <th class="p-2 text-left">Buổi</th>
+              <th class="p-2 text-center">Ca</th>
+              <th class="p-2 text-left">Môn/Ca</th>
+              <th class="p-2 text-left">Nhóm</th>
+              <th class="p-2 text-left">Phòng / Khu vực</th>
+              <th class="p-2 text-left">Vị trí</th>
+              <th class="p-2 text-left">Giáo viên</th>
+              <th class="p-2 text-center">Đổi</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${filtered.map(r => `
+              <tr class="hover:bg-slate-50">
+                <td class="p-2">${escapeHtml(r.ngayThi)}</td>
+                <td class="p-2">${r.buoi === 'SANG' ? 'Sáng' : 'Chiều'}</td>
+                <td class="p-2 text-center">Ca ${escapeHtml(r.caSo)}</td>
+                <td class="p-2 font-medium">${escapeHtml(r.tenMonCa)}</td>
+                <td class="p-2 text-xs">${formatRoleGroup(r.nhomNhiemVu)}</td>
+                <td class="p-2 font-semibold text-indigo-900">${escapeHtml(r.phongKhuVuc)}</td>
+                <td class="p-2">${escapeHtml(r.viTri)}</td>
+                <td class="p-2">
+                  <span class="font-medium">${escapeHtml(r.hoTen)}</span>
+                  ${r.trangThaiDoi === 'COI_THAY'
+                    ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-semibold">Thay ${escapeHtml(r.hoTenGoc)}</span>`
+                    : ''}
+                </td>
+                <td class="p-2 text-center">
+                  <button type="button" onclick="openSubstituteModal('${escapeAttr(r.idDong)}')" class="px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-semibold">
+                    Coi thay
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    async function openSubstituteModal(rowId) {
+      const rows = (state.dashboard && state.dashboard.assignments) || [];
+      const target = rows.find(r => r.idDong === rowId);
+      if (!target) return;
+
+      state.pendingSubRow = target;
+      document.getElementById('subTargetInfo').textContent =
+        `${target.ngayThi} • ${target.buoi === 'SANG' ? 'Sáng' : 'Chiều'} • Ca ${target.caSo} (${target.tenMonCa}) • ${target.phongKhuVuc} - ${target.viTri} • Hiện tại: ${target.hoTen}`;
+
+      const sel = document.getElementById('subCandidateSelect');
+      sel.innerHTML = '<option value="">Đang tải danh sách rảnh...</option>';
+      document.getElementById('subModal').classList.remove('hidden');
+
+      try {
+        const list = await callApi('getAvailableSubstitutes', {
+          examCode: target.maKyThi,
+          date: target.ngayThi,
+          session: target.buoi,
+          shiftNo: target.caSo
+        }, true);
+
+        if (!list.length) {
+          sel.innerHTML = '<option value="">Không còn giáo viên rảnh ca này</option>';
+          return;
+        }
+        sel.innerHTML = list.map(g =>
+          `<option value="${escapeAttr(g.maGV)}">${escapeHtml(g.hoTen)} (${escapeHtml(g.maGV)}) - Đã làm ${g.tongCaHienTai} ca</option>`
+        ).join('');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function closeSubModal() {
+      state.pendingSubRow = null;
+      document.getElementById('subModal').classList.add('hidden');
+    }
+
+    async function confirmSubstitute() {
+      const newMaGV = document.getElementById('subCandidateSelect').value;
+      if (!state.pendingSubRow || !newMaGV) {
+        showToast('Vui lòng chọn giáo viên thay thế.', 'error');
+        return;
+      }
+      try {
+        await callApi('substituteTeacher', {
+          rowId: state.pendingSubRow.idDong,
+          newMaGV
+        }, true);
+        closeSubModal();
+        await loadAdminDashboard(state.dashboard.activeExam);
+        showToast('Đã cập nhật người coi thi thay.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    /* ==================== TAB 3: NHÂN SỰ & ĐỔI VAI TRÒ ==================== */
+
+    function renderStaffTable() {
+      const staff = (state.dashboard && state.dashboard.staff) || [];
+      document.getElementById('staffCountLabel').textContent = staff.length;
+      const tbody = document.getElementById('staffTbody');
+      tbody.innerHTML = staff.map((s, idx) => `
+        <tr>
+          <td class="p-1.5 font-mono text-xs">${escapeHtml(s.maGV)}</td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(s.hoTen)}" onchange="state.dashboard.staff[${idx}].hoTen=this.value" class="border rounded px-2 py-1 text-xs w-44" /></td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(s.toChuyenMon)}" onchange="state.dashboard.staff[${idx}].toChuyenMon=this.value" class="border rounded px-2 py-1 text-xs w-24" /></td>
+          <td class="p-1.5">
+            <select onchange="state.dashboard.staff[${idx}].vaiTroMacDinh=this.value" class="border rounded px-2 py-1 text-xs bg-white">
+              <option value="COI_THI" ${s.vaiTroMacDinh === 'COI_THI' ? 'selected' : ''}>COI_THI</option>
+              <option value="THU_KY_THU_BAI" ${s.vaiTroMacDinh === 'THU_KY_THU_BAI' ? 'selected' : ''}>THU_KY_THU_BAI</option>
+              <option value="HANH_LANG" ${s.vaiTroMacDinh === 'HANH_LANG' ? 'selected' : ''}>HANH_LANG</option>
+            </select>
+          </td>
+          <td class="p-1.5">
+            <select onchange="state.dashboard.staff[${idx}].trangThai=this.value" class="border rounded px-2 py-1 text-xs bg-white">
+              <option value="SAN_SANG" ${s.trangThai === 'SAN_SANG' ? 'selected' : ''}>SAN_SANG</option>
+              <option value="NGHI_DAI_HAN" ${s.trangThai === 'NGHI_DAI_HAN' ? 'selected' : ''}>NGHI_DAI_HAN</option>
+            </select>
+          </td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(s.ghiChu)}" onchange="state.dashboard.staff[${idx}].ghiChu=this.value" class="border rounded px-2 py-1 text-xs w-32" /></td>
+        </tr>
+      `).join('');
+    }
+
+    async function saveStaffToSheet() {
+      try {
+        await callApi('saveStaffList', { staff: state.dashboard.staff }, true);
+        showToast('Đã lưu danh sách nhân sự.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    function renderOverridesTable() {
+      const ovs = (state.dashboard && state.dashboard.overrides) || [];
+      const staff = (state.dashboard && state.dashboard.staff) || [];
+      const tbody = document.getElementById('overridesTbody');
+
+      if (!ovs.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-3 text-center text-slate-500 text-xs">Chưa có dòng đổi vai trò hoặc báo nghỉ riêng cho kỳ thi này.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = ovs.map((o, idx) => `
+        <tr>
+          <td class="p-1.5"><input type="date" value="${escapeAttr(o.ngayThi)}" onchange="state.dashboard.overrides[${idx}].ngayThi=this.value" class="border rounded px-2 py-1 text-xs" /></td>
+          <td class="p-1.5">
+            <select onchange="state.dashboard.overrides[${idx}].buoi=this.value" class="border rounded px-2 py-1 text-xs bg-white">
+              <option value="SANG" ${o.buoi === 'SANG' ? 'selected' : ''}>Sáng</option>
+              <option value="CHIEU" ${o.buoi === 'CHIEU' ? 'selected' : ''}>Chiều</option>
+            </select>
+          </td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(o.caSo)}" onchange="state.dashboard.overrides[${idx}].caSo=this.value" class="w-16 border rounded px-2 py-1 text-xs text-center" /></td>
+          <td class="p-1.5">
+            <select onchange="onOverrideStaffChange(${idx}, this.value)" class="border rounded px-2 py-1 text-xs bg-white">
+              <option value="">-- Chọn GV --</option>
+              ${staff.map(s => `<option value="${escapeAttr(s.maGV)}" ${o.maGV === s.maGV ? 'selected' : ''}>${escapeHtml(s.maGV)} - ${escapeHtml(s.hoTen)}</option>`).join('')}
+            </select>
+          </td>
+          <td class="p-1.5">
+            <select onchange="state.dashboard.overrides[${idx}].vaiTroApDung=this.value" class="border rounded px-2 py-1 text-xs bg-white">
+              <option value="THU_KY_THU_BAI" ${o.vaiTroApDung === 'THU_KY_THU_BAI' ? 'selected' : ''}>THU_KY_THU_BAI</option>
+              <option value="COI_THI" ${o.vaiTroApDung === 'COI_THI' ? 'selected' : ''}>COI_THI</option>
+              <option value="HANH_LANG" ${o.vaiTroApDung === 'HANH_LANG' ? 'selected' : ''}>HANH_LANG</option>
+              <option value="NGHI" ${o.vaiTroApDung === 'NGHI' ? 'selected' : ''}>NGHI</option>
+            </select>
+          </td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(o.ghiChu)}" onchange="state.dashboard.overrides[${idx}].ghiChu=this.value" class="border rounded px-2 py-1 text-xs w-36" /></td>
+          <td class="p-1.5 text-center"><button type="button" onclick="removeOverrideRow(${idx})" class="text-rose-600 text-xs font-semibold hover:underline">Xóa</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function onOverrideStaffChange(idx, maGV) {
+      const staff = (state.dashboard && state.dashboard.staff) || [];
+      const found = staff.find(s => s.maGV === maGV);
+      state.dashboard.overrides[idx].maGV = maGV;
+      state.dashboard.overrides[idx].hoTen = found ? found.hoTen : '';
+    }
+
+    function addOverrideRow() {
+      const code = (state.dashboard && state.dashboard.activeExam) || document.getElementById('cfgExamCode').value.trim() || 'KY_THI_MOI';
+      const d = document.getElementById('cfgStartDate').value || '2026-12-22';
+      state.dashboard.overrides.push({
+        maKyThi: code,
+        ngayThi: d,
+        buoi: 'SANG',
+        caSo: 'ALL',
+        maGV: '',
+        hoTen: '',
+        vaiTroApDung: 'THU_KY_THU_BAI',
+        ghiChu: ''
+      });
+      renderOverridesTable();
+    }
+
+    function removeOverrideRow(idx) {
+      state.dashboard.overrides.splice(idx, 1);
+      renderOverridesTable();
+    }
+
+    async function saveOverridesToSheet() {
+      try {
+        const code = (state.dashboard && state.dashboard.activeExam) || document.getElementById('cfgExamCode').value.trim();
+        const cleaned = (state.dashboard.overrides || []).map(o => Object.assign({}, o, { maKyThi: o.maKyThi || code }));
+        await callApi('saveOverrides', { overrides: cleaned }, true);
+        showToast('Đã lưu điều chỉnh vai trò / nghỉ theo buổi & ca.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    /* ==================== TAB 4: XUẤT EXCEL & IN KHỔ A4 ==================== */
+
+    function renderPrintA4Sheet() {
+      const container = document.getElementById('printA4Container');
+      const dash = state.dashboard;
+      if (!dash) {
+        container.innerHTML = '<p class="text-sm text-slate-500">Chưa có dữ liệu kỳ thi.</p>';
+        return;
+      }
+
+      const rows = (dash.assignments || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI');
+      const dates = [...new Set(rows.map(r => r.ngayThi).filter(Boolean))].sort();
+      const pSel = document.getElementById('printDateFilter');
+      const curP = pSel.value;
+      pSel.innerHTML = '<option value="">Tất cả ngày thi</option>' + dates.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
+      if (dates.includes(curP)) pSel.value = curP;
+
+      const filtered = curP ? rows.filter(r => r.ngayThi === curP) : rows;
+      const examTitle = ((dash.exams || []).find(e => e.examCode === dash.activeExam) || {}).examName || dash.activeExam;
+
+      container.innerHTML = `
+        <div class="text-center mb-4">
+          <div class="text-xs uppercase font-bold tracking-wide">HỘI ĐỒNG COI THI</div>
+          <h2 class="text-lg font-bold uppercase mt-1">BẢNG PHÂN CÔNG COI THI CHI TIẾT</h2>
+          <p class="text-sm font-medium text-slate-700">${escapeHtml(examTitle)} ${curP ? '— Ngày: ' + escapeHtml(curP) : ''}</p>
+        </div>
+
+        <table class="w-full border-collapse border border-slate-700 text-xs">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-700 p-1.5 text-center">STT</th>
+              <th class="border border-slate-700 p-1.5 text-left">Ngày</th>
+              <th class="border border-slate-700 p-1.5 text-left">Buổi / Ca</th>
+              <th class="border border-slate-700 p-1.5 text-left">Môn thi</th>
+              <th class="border border-slate-700 p-1.5 text-left">Phòng / Khu vực</th>
+              <th class="border border-slate-700 p-1.5 text-left">Vị trí</th>
+              <th class="border border-slate-700 p-1.5 text-left">Họ tên giáo viên</th>
+              <th class="border border-slate-700 p-1.5 text-left">Ghi chú</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${filtered.map((r, idx) => `
+              <tr>
+                <td class="border border-slate-700 p-1.5 text-center">${idx + 1}</td>
+                <td class="border border-slate-700 p-1.5">${escapeHtml(r.ngayThi)}</td>
+                <td class="border border-slate-700 p-1.5">${r.buoi === 'SANG' ? 'Sáng' : 'Chiều'} - Ca ${escapeHtml(r.caSo)}</td>
+                <td class="border border-slate-700 p-1.5">${escapeHtml(r.tenMonCa)}</td>
+                <td class="border border-slate-700 p-1.5">${escapeHtml(r.phongKhuVuc)}</td>
+                <td class="border border-slate-700 p-1.5">${escapeHtml(r.viTri)}</td>
+                <td class="border border-slate-700 p-1.5 font-medium">${escapeHtml(r.hoTen)}</td>
+                <td class="border border-slate-700 p-1.5">${r.trangThaiDoi === 'COI_THAY' ? 'Coi thay (' + escapeHtml(r.hoTenGoc) + ')' : ''}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div class="grid grid-cols-2 gap-8 mt-8 text-xs text-center">
+          <div>
+            <p class="font-semibold">NGƯỜI LẬP BẢNG</p>
+            <p class="italic text-slate-500 mt-1">(Ký và ghi rõ họ tên)</p>
+          </div>
+          <div>
+            <p class="font-semibold">CHỦ TỊCH HỘI ĐỒNG THI</p>
+            <p class="italic text-slate-500 mt-1">(Ký tên, đóng dấu)</p>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportExcelWorkbook() {
+      const dash = state.dashboard;
+      if (!dash) {
+        showToast('Chưa có dữ liệu để xuất Excel.', 'error');
+        return;
+      }
+
+      const wb = XLSX.utils.book_new();
+      const assignSheetData = (dash.assignments || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI').map(r => ({
+        Ma_ky_thi: r.maKyThi,
+        Ngay_thi: r.ngayThi,
+        Buoi: r.buoi,
+        Ca_so: r.caSo,
+        Ten_mon_ca: r.tenMonCa,
+        Nhom_nhiem_vu: r.nhomNhiemVu,
+        Phong_Khu_vuc: r.phongKhuVuc,
+        Vi_tri: r.viTri,
+        Ma_GV: r.maGV,
+        Ho_ten: r.hoTen,
+        Trang_thai_doi: r.trangThaiDoi,
+        Ho_ten_goc: r.hoTenGoc
+      }));
+
+      const summarySheetData = (dash.summary || []).map(s => ({
+        Ma_ky_thi: s.maKyThi,
+        Ma_GV: s.maGV,
+        Ho_ten: s.hoTen,
+        To_chuyen_mon: s.toChuyenMon,
+        So_ca_coi_thi: s.soCaCoiThi,
+        So_ca_thu_ky_thu_bai: s.soCaThuKyThuBai,
+        So_ca_hanh_lang: s.soCaHanhLang,
+        So_buoi_tham_gia: s.soBuoiThamGia,
+        Tong_ca_thuc_te: s.tongCaThucTe,
+        So_lan_coi_thay: s.soLanCoiThay
+      }));
+
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(assignSheetData), 'Phan_cong_Chi_tiet');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summarySheetData), 'Tong_hop_Ca');
+      XLSX.writeFile(wb, `Phan_cong_coi_thi_${dash.activeExam || 'ky_thi'}.xlsx`);
+    }
+
+    /* ==================== TIỆN ÍCH CHUNG ==================== */
+
+    function enumerateDates(startISO, endISO) {
+      const s = new Date(startISO + 'T00:00:00');
+      const e = new Date(endISO + 'T00:00:00');
+      if (isNaN(s) || isNaN(e) || s > e) return [];
+      const out = [];
+      const cur = new Date(s);
+      while (cur <= e) {
+        const y = cur.getFullYear();
+        const m = String(cur.getMonth() + 1).padStart(2, '0');
+        const d = String(cur.getDate()).padStart(2, '0');
+        out.push(`${y}-${m}-${d}`);
+        cur.setDate(cur.getDate() + 1);
+      }
+      return out;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/`/g, '&#96;');
+    }
+
+    document.addEventListener('click', (evt) => {
+      const wrap = document.getElementById('pubSearchWrapper');
+      const sugg = document.getElementById('pubSuggestions');
+      if (wrap && sugg && !wrap.contains(evt.target)) {
+        sugg.classList.add('hidden');
+      }
+    });
+
+    initApp();
+  </script>
+</body>
+</html>
+```[cite: 2]
+
+---
+
+### 4. Cách đồng bộ nhanh lên GitHub Pages
+
+<Steps>
+  <Step subtitle="Bắt buộc khi sửa Code.gs" title="Cập nhật Google Apps Script">
+    Mở dự án Apps Script, dán bản `Code.gs` đã tối ưu, bấm **Deploy** → **Manage deployments** → chọn biểu tượng bút chì (**Edit**) ở bản Web app hiện tại → chọn **New version** → bấm **Deploy**.
+    *Verification:* Mở `[https://script.google.com/macros/s/AKfycbwsels5IFzZ_ASbd8exaiHcQYcHYP4gifkk9O3tDCgeXQl5VOq9etMGRjQ1GwOTzGD3/exec?action=ping](https://script.google.com/macros/s/AKfycbwsels5IFzZ_ASbd8exaiHcQYcHYP4gifkk9O3tDCgeXQl5VOq9etMGRjQ1GwOTzGD3/exec?action=ping)` trên trình duyệt và thấy JSON `{"ok":true,"message":"Apps Script sẵn sàng."}`.
+  </Step>
+  <Step subtitle="Repository bật GitHub Pages" title="Đẩy file index.html lên GitHub">
+    Đặt mã HTML trên vào file `index.html` ở nhánh đang cấu hình GitHub Pages (thường là `main` hoặc `gh-pages`), sau đó commit và push lên GitHub.
+    *Verification:* Truy cập địa chỉ GitHub Pages của bạn, kiểm tra phần đầu trang hiện trạng thái kết nối tới Apps Script mà không báo lỗi đỏ.
+  </Step>
+  <Step subtitle="Xác nhận đồng bộ dữ liệu" title="Kiểm thử luồng tra cứu và Admin">
+    Thử gõ tên giáo viên không dấu ở mục tra cứu, sau đó bấm **Quản trị (Admin)** và đăng nhập để kiểm tra tải dữ liệu từ Google Sheets.
+    *Verification:* Danh sách kỳ thi và dữ liệu phân công hiển thị đúng theo Google Sheets.
+  </Step>
+</Steps>
+
+<ElicitationsGroup message="Nếu bạn gặp sự cố khi đưa lên GitHub Pages, chọn tình huống gần nhất:">
+  <Elicitation label="Lỗi CORS hoặc fetch" query="Khi gọi từ GitHub Pages tới Apps Script bị lỗi fetch hoặc CORS. Cần kiểm tra gì?"/>
+  <Elicitation label="Không thấy dữ liệu sheet" query="Trang GitHub Pages mở được nhưng không tải được dữ liệu từ Google Sheets. Cách xử lý thế nào?"/>
+  <Elicitation label="Bổ sung tính năng" query="Tôi muốn thêm tính năng đổi mật khẩu Admin ngay trên giao diện HTML. Hướng dẫn giúp tôi."/>
+</ElicitationsGroup>
