@@ -1318,29 +1318,4 @@
   </script>
 </body>
 </html>
-```[cite: 2]
 
----
-
-### 4. Cách đồng bộ nhanh lên GitHub Pages
-
-<Steps>
-  <Step subtitle="Bắt buộc khi sửa Code.gs" title="Cập nhật Google Apps Script">
-    Mở dự án Apps Script, dán bản `Code.gs` đã tối ưu, bấm **Deploy** → **Manage deployments** → chọn biểu tượng bút chì (**Edit**) ở bản Web app hiện tại → chọn **New version** → bấm **Deploy**.
-    *Verification:* Mở `[https://script.google.com/macros/s/AKfycbwsels5IFzZ_ASbd8exaiHcQYcHYP4gifkk9O3tDCgeXQl5VOq9etMGRjQ1GwOTzGD3/exec?action=ping](https://script.google.com/macros/s/AKfycbwsels5IFzZ_ASbd8exaiHcQYcHYP4gifkk9O3tDCgeXQl5VOq9etMGRjQ1GwOTzGD3/exec?action=ping)` trên trình duyệt và thấy JSON `{"ok":true,"message":"Apps Script sẵn sàng."}`.
-  </Step>
-  <Step subtitle="Repository bật GitHub Pages" title="Đẩy file index.html lên GitHub">
-    Đặt mã HTML trên vào file `index.html` ở nhánh đang cấu hình GitHub Pages (thường là `main` hoặc `gh-pages`), sau đó commit và push lên GitHub.
-    *Verification:* Truy cập địa chỉ GitHub Pages của bạn, kiểm tra phần đầu trang hiện trạng thái kết nối tới Apps Script mà không báo lỗi đỏ.
-  </Step>
-  <Step subtitle="Xác nhận đồng bộ dữ liệu" title="Kiểm thử luồng tra cứu và Admin">
-    Thử gõ tên giáo viên không dấu ở mục tra cứu, sau đó bấm **Quản trị (Admin)** và đăng nhập để kiểm tra tải dữ liệu từ Google Sheets.
-    *Verification:* Danh sách kỳ thi và dữ liệu phân công hiển thị đúng theo Google Sheets.
-  </Step>
-</Steps>
-
-<ElicitationsGroup message="Nếu bạn gặp sự cố khi đưa lên GitHub Pages, chọn tình huống gần nhất:">
-  <Elicitation label="Lỗi CORS hoặc fetch" query="Khi gọi từ GitHub Pages tới Apps Script bị lỗi fetch hoặc CORS. Cần kiểm tra gì?"/>
-  <Elicitation label="Không thấy dữ liệu sheet" query="Trang GitHub Pages mở được nhưng không tải được dữ liệu từ Google Sheets. Cách xử lý thế nào?"/>
-  <Elicitation label="Bổ sung tính năng" query="Tôi muốn thêm tính năng đổi mật khẩu Admin ngay trên giao diện HTML. Hướng dẫn giúp tôi."/>
-</ElicitationsGroup>
