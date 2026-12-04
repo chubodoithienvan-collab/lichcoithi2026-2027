@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hệ Thống Phân Công Coi Thi Tự Động</title>
+  <title>Hệ Thống Phân Công Coi Thi Tự Động - Lãnh Đạo (Admin)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -14,23 +14,22 @@
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; page-break-after: auto; }
     }
-    .viet-highlight { background-color: #fef08a; padding: 0 2px; border-radius: 2px; }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
-  <!-- Thanh điều hướng trên cùng -->
-  <header class="bg-indigo-900 text-white shadow no-print">
+  <!-- Thanh điều hướng trên cùng (Chỉ dành cho Admin) -->
+  <header class="bg-indigo-950 text-white shadow no-print">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-lg md:text-xl font-bold tracking-tight">PHÂN CÔNG COI THI TỰ ĐỘNG</h1>
-        <p class="text-xs text-indigo-200">Tra cứu lịch cá nhân &amp; Điều hành Hội đồng thi</p>
+        <h1 class="text-lg md:text-xl font-bold tracking-tight">PHÂN CÔNG COI THI TỰ ĐỘNG (CHẾ ĐỘ ADMIN)</h1>
+        <p class="text-xs text-indigo-200">Dành riêng cho Lãnh đạo / Ban coi thi • Đã gỡ bỏ chức năng tra cứu giáo viên</p>
       </div>
-      <div class="flex items-center gap-2">
-        <button id="btnModePublic" type="button" onclick="switchTopMode('public')" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-indigo-700 hover:bg-indigo-600 transition">
-          Tra cứu Giáo viên
+      <div id="topAuthActions" class="flex items-center gap-2">
+        <button id="btnOpenLogin" type="button" onclick="openAdminLoginModal()" class="px-4 py-1.5 rounded-lg text-sm font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
+          Đăng nhập Admin
         </button>
-        <button id="btnModeAdmin" type="button" onclick="openAdminLoginOrPanel()" class="px-3 py-1.5 rounded-lg text-sm font-medium bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold transition">
-          Quản trị (Admin)
+        <button id="btnLockAdmin" type="button" onclick="logoutAdmin()" class="hidden px-3.5 py-1.5 rounded-lg text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white transition">
+          Khóa phiên
         </button>
       </div>
     </div>
@@ -45,59 +44,28 @@
   </div>
 
   <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
-    <!-- ==================== PHẦN 1: GIAO DIỆN CÔNG KHAI GIÁO VIÊN ==================== -->
-    <section id="publicSection" class="space-y-4">
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2 pb-4 border-b border-slate-100">
-          <div>
-            <h2 class="text-base md:text-lg font-bold text-slate-900">Tra cứu lịch coi thi cá nhân</h2>
-            <p class="text-xs md:text-sm text-slate-500">Gõ họ tên (có dấu hoặc không dấu) và chọn tên trong danh sách gợi ý để xem lịch của bạn.</p>
-          </div>
-          <div id="publicStatusBadges" class="flex flex-wrap gap-2 text-xs"></div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
-          <div>
-            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Kỳ thi</label>
-            <select id="pubExamSelect" onchange="onTeacherSearchInput()" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
-              <option value="">-- Tất cả kỳ thi --</option>
-            </select>
-          </div>
-          <div id="pubSearchWrapper" class="md:col-span-2 relative">
-            <label class="block text-xs font-semibold uppercase text-slate-600 mb-1">Họ tên giáo viên (gõ không dấu cũng được)</label>
-            <input
-              id="pubNameInput"
-              type="text"
-              autocomplete="off"
-              placeholder="Ví dụ: nguyen thi chinh, thu hang, hai..."
-              oninput="onTeacherSearchInput()"
-              class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
-            />
-            <div id="pubSuggestions" class="hidden absolute z-30 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-64 overflow-y-auto"></div>
-          </div>
-        </div>
+    <!-- Màn hình chờ xác thực Admin khi chưa đăng nhập -->
+    <section id="lockedGateSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center max-w-xl mx-auto space-y-4">
+      <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-900 flex items-center justify-center mx-auto font-bold text-lg">
+        AD
       </div>
-
-      <!-- Khung hiển thị lịch cá nhân của giáo viên được chọn -->
-      <div id="pubResultCard" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <div>
-            <h3 id="pubSelectedTitle" class="text-base font-bold text-indigo-900"></h3>
-            <p id="pubSelectedSubtitle" class="text-xs text-slate-500"></p>
-          </div>
-          <span id="pubRoomNoticeBadge" class="text-xs px-3 py-1 rounded-full font-medium"></span>
-        </div>
-
-        <div id="pubScheduleBody" class="mt-4 overflow-x-auto"></div>
+      <div class="space-y-1">
+        <h2 class="text-lg font-bold text-slate-900">Khu vực điều hành dành cho Admin</h2>
+        <p class="text-sm text-slate-500">Chức năng tra cứu dành cho giáo viên đã được gỡ bỏ theo yêu cầu. Vui lòng đăng nhập mật khẩu Admin để thiết lập kỳ thi, phân công, đổi người coi thay và xuất báo cáo.</p>
+      </div>
+      <div>
+        <button type="button" onclick="openAdminLoginModal()" class="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold shadow">
+          Nhập mật khẩu Admin
+        </button>
       </div>
     </section>
 
-    <!-- ==================== PHẦN 2: GIAO DIỆN QUẢN TRỊ ADMIN ==================== -->
+    <!-- ==================== GIAO DIỆN QUẢN TRỊ ADMIN ==================== -->
     <section id="adminSection" class="hidden space-y-4">
       <!-- Thanh điều khiển chung của Admin -->
       <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 no-print">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-bold uppercase text-amber-700 bg-amber-100 px-2.5 py-1 rounded-lg">Chế độ Admin</span>
+          <span class="text-xs font-bold uppercase text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg">Chỉ Admin</span>
           <select id="adminExamSelect" onchange="loadAdminDashboard(this.value)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
             <option value="">-- Chọn kỳ thi --</option>
           </select>
@@ -106,17 +74,9 @@
           </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-3 text-xs">
-          <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-            <input id="chkAllowLookup" type="checkbox" onchange="savePublishSettings()" class="rounded text-indigo-600" />
-            <span>Mở tra cứu GV</span>
-          </label>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-xl">
-            <input id="chkShowRooms" type="checkbox" onchange="savePublishSettings()" class="rounded text-indigo-600" />
-            <span>Công bố Phòng &amp; Vị trí</span>
-          </label>
-          <button type="button" onclick="openChangePassModal()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold">
-            Đổi mật khẩu
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <button type="button" onclick="openChangePassModal()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-semibold">
+            Đổi mật khẩu Admin
           </button>
           <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">
             Khóa Admin
@@ -331,11 +291,11 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 no-print">
           <div>
             <h3 class="text-base font-bold text-slate-900">Xuất Excel &amp; Biểu mẫu in khổ A4</h3>
-            <p class="text-xs text-slate-500">Lọc theo Ngày &amp; Buổi để xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4 (bảng tổng hợp gửi trước hoặc bảng chi tiết).</p>
+            <p class="text-xs text-slate-500">Lọc theo Ngày &amp; Buổi để xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4 (bảng tổng hợp hoặc bảng chi tiết).</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <select id="exportViewMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
-              <option value="matrix">Bảng tổng hợp GV × Ngày/Buổi (Gửi trước)</option>
+              <option value="matrix">Bảng tổng hợp GV × Ngày/Buổi</option>
               <option value="detail">Bảng phân công chi tiết (Phòng &amp; Vị trí)</option>
             </select>
             <select id="printDateFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
@@ -369,7 +329,7 @@
     <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
       <div>
         <h3 class="text-lg font-bold text-slate-900">Đăng nhập Quản trị (Admin)</h3>
-        <p class="text-xs text-slate-500 mt-1">Nhập mật khẩu Admin để mở khóa xếp lịch, điều chỉnh, coi thi thay và xuất file.</p>
+        <p class="text-xs text-slate-500 mt-1">Nhập mật khẩu Admin để mở khóa hệ thống phân công.</p>
       </div>
       <div>
         <label class="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu Admin</label>
@@ -424,10 +384,6 @@
     const state = {
       adminPass: sessionStorage.getItem('EXAM_ADMIN_PASS') || '',
       isAdminAuthenticated: false,
-      publicMeta: null,
-      searchTimer: null,
-      lastSearchData: null,
-      selectedTeacherKey: '',
       dashboard: null,
       draftRows: [],
       pendingSubRow: null
@@ -452,18 +408,7 @@
       document.getElementById('toastBanner').classList.add('hidden');
     }
 
-    function normalizeVN(str) {
-      return String(str || '')
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '')
-        .replace(/đ/g, 'd')
-        .replace(/Đ/g, 'D')
-        .toLowerCase()
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    async function callApi(action, payload = {}, needAdmin = false) {
+    async function callApi(action, payload = {}, needAdmin = true) {
       const body = Object.assign({}, payload, { action });
       if (needAdmin) {
         body.adminPass = state.adminPass;
@@ -478,44 +423,29 @@
         if (json.code === 'UNAUTHORIZED') {
           state.isAdminAuthenticated = false;
           sessionStorage.removeItem('EXAM_ADMIN_PASS');
+          syncAuthUI();
         }
         throw new Error(json.message || 'Lỗi xử lý từ máy chủ.');
       }
       return json.data;
     }
 
-    async function initApp() {
-      try {
-        const meta = await callApi('getPublicMeta');
-        state.publicMeta = meta;
-        renderPublicMetaBadges();
-        populateExamDropdowns(meta.exams || []);
-      } catch (err) {
-        showToast('Không kết nối được Apps Script: ' + err.message, 'error');
+    function syncAuthUI() {
+      const authed = Boolean(state.isAdminAuthenticated);
+      document.getElementById('lockedGateSection').classList.toggle('hidden', authed);
+      document.getElementById('adminSection').classList.toggle('hidden', !authed);
+      document.getElementById('btnOpenLogin').classList.toggle('hidden', authed);
+      document.getElementById('btnLockAdmin').classList.toggle('hidden', !authed);
+    }
+
+    function initApp() {
+      syncAuthUI();
+      if (state.adminPass) {
+        verifyPassAndOpen(state.adminPass, true);
       }
     }
 
-    function renderPublicMetaBadges() {
-      const m = state.publicMeta || {};
-      const wrap = document.getElementById('publicStatusBadges');
-      wrap.innerHTML = `
-        <span class="px-3 py-1 rounded-full font-medium ${m.allowTeacherLookup ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">
-          ${m.allowTeacherLookup ? 'Đang mở tra cứu' : 'Tạm khóa tra cứu'}
-        </span>
-        <span class="px-3 py-1 rounded-full font-medium ${m.showRoomDetails ? 'bg-indigo-100 text-indigo-800' : 'bg-amber-100 text-amber-800'}">
-          ${m.showRoomDetails ? 'Đã công bố Phòng & Vị trí' : 'Đang ẩn Phòng & Vị trí'}
-        </span>
-      `;
-    }
-
-    function populateExamDropdowns(exams) {
-      const pubSel = document.getElementById('pubExamSelect');
-      const curPub = pubSel.value;
-      pubSel.innerHTML = '<option value="">-- Tất cả kỳ thi --</option>' + exams.map(e =>
-        `<option value="${escapeAttr(e.examCode)}">${escapeHtml(e.examName)} (${escapeHtml(e.examCode)})</option>`
-      ).join('');
-      if (curPub) pubSel.value = curPub;
-
+    function populateExamDropdown(exams) {
       const admSel = document.getElementById('adminExamSelect');
       const curAdm = admSel.value;
       admSel.innerHTML = '<option value="">-- Chọn kỳ thi --</option>' + exams.map(e =>
@@ -525,172 +455,12 @@
       else if (exams[0]) admSel.value = exams[0].examCode;
     }
 
-    /* ==================== TRA CỨU GIÁO VIÊN ==================== */
+    /* ==================== ĐĂNG NHẬP & QUẢN LÝ PHIÊN ADMIN ==================== */
 
-    function onTeacherSearchInput() {
-      clearTimeout(state.searchTimer);
-      const q = document.getElementById('pubNameInput').value.trim();
-      const examCode = document.getElementById('pubExamSelect').value;
-
-      if (q.length < 2) {
-        document.getElementById('pubSuggestions').classList.add('hidden');
-        return;
-      }
-
-      state.searchTimer = setTimeout(async () => {
-        try {
-          const data = await callApi('searchTeacherSchedule', { name: q, examCode });
-          state.lastSearchData = data;
-          if (!data.allowed) {
-            document.getElementById('pubSuggestions').classList.add('hidden');
-            showToast(data.message || 'Hệ thống đang tạm khóa tra cứu.', 'error');
-            return;
-          }
-          renderTeacherSuggestions(data.matches || [], q);
-          if (state.selectedTeacherKey && data.schedulesByTeacher && data.schedulesByTeacher[state.selectedTeacherKey]) {
-            const matchedPerson = (data.matches || []).find(m => (m.maGV || m.hoTen) === state.selectedTeacherKey);
-            if (matchedPerson) {
-              renderSelectedTeacherSchedule(state.selectedTeacherKey, matchedPerson.hoTen);
-            }
-          }
-        } catch (err) {
-          showToast(err.message, 'error');
-        }
-      }, 220);
-    }
-
-    function renderTeacherSuggestions(matches, rawQuery) {
-      const box = document.getElementById('pubSuggestions');
-      if (!matches.length) {
-        box.innerHTML = '<div class="p-3 text-sm text-slate-500">Không tìm thấy giáo viên phù hợp.</div>';
-        box.classList.remove('hidden');
-        return;
-      }
-
-      const normQ = normalizeVN(rawQuery);
-      box.innerHTML = matches.map(m => {
-        const key = m.maGV || m.hoTen;
-        const label = `${m.hoTen}${m.toChuyenMon ? ' - Tổ ' + m.toChuyenMon : ''} (${m.maGV || 'GV'})`;
-        return `
-          <button type="button" onclick="selectTeacherFromSuggestion('${escapeAttr(key)}', '${escapeAttr(m.hoTen)}')" class="w-full text-left px-4 py-2.5 hover:bg-indigo-50 flex items-center justify-between text-sm border-b border-slate-50 last:border-b-0">
-            <span>${highlightMatch(label, normQ)}</span>
-            <span class="text-xs text-indigo-600 font-semibold">Xem lịch</span>
-          </button>
-        `;
-      }).join('');
-      box.classList.remove('hidden');
-    }
-
-    function highlightMatch(text, normQuery) {
-      if (!normQuery) return escapeHtml(text);
-      const normText = normalizeVN(text);
-      const idx = normText.indexOf(normQuery);
-      if (idx === -1) return escapeHtml(text);
-      const before = escapeHtml(text.slice(0, idx));
-      const mid = escapeHtml(text.slice(idx, idx + normQuery.length));
-      const after = escapeHtml(text.slice(idx + normQuery.length));
-      return `${before}<span class="viet-highlight">${mid}</span>${after}`;
-    }
-
-    function selectTeacherFromSuggestion(key, fullName) {
-      document.getElementById('pubNameInput').value = fullName;
-      document.getElementById('pubSuggestions').classList.add('hidden');
-      state.selectedTeacherKey = key;
-      renderSelectedTeacherSchedule(key, fullName);
-    }
-
-    function renderSelectedTeacherSchedule(key, fullName) {
-      const data = state.lastSearchData;
-      if (!data) return;
-      const person = (data.matches || []).find(m => (m.maGV || m.hoTen) === key) || { hoTen: fullName, maGV: '', toChuyenMon: '' };
-      const items = (data.schedulesByTeacher && data.schedulesByTeacher[key]) || [];
-      const showRooms = Boolean(data.showRoomDetails);
-
-      const card = document.getElementById('pubResultCard');
-      card.classList.remove('hidden');
-      document.getElementById('pubSelectedTitle').textContent = `Lịch làm nhiệm vụ: ${person.hoTen}`;
-      document.getElementById('pubSelectedSubtitle').textContent = `${person.maGV ? 'Mã: ' + person.maGV : ''} ${person.toChuyenMon ? '• Tổ: ' + person.toChuyenMon : ''} • Tổng: ${items.length} ca`;
-
-      const badge = document.getElementById('pubRoomNoticeBadge');
-      badge.textContent = showRooms ? 'Đã mở hiển thị Phòng & Vị trí' : 'Đang ẩn Phòng & Vị trí (chờ mở công bố)';
-      badge.className = 'text-xs px-3 py-1 rounded-full font-medium ' + (
-        showRooms ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
-      );
-
-      const body = document.getElementById('pubScheduleBody');
-      if (!items.length) {
-        body.innerHTML = '<p class="text-sm text-slate-500 py-4">Chưa có ca phân công nào cho giáo viên này.</p>';
-        return;
-      }
-
-      body.innerHTML = `
-        <table class="min-w-full text-xs md:text-sm border border-slate-200 rounded-xl overflow-hidden">
-          <thead class="bg-slate-100 text-slate-700">
-            <tr>
-              <th class="p-2.5 text-left">Ngày thi</th>
-              <th class="p-2.5 text-left">Buổi</th>
-              <th class="p-2.5 text-center">Ca</th>
-              <th class="p-2.5 text-left">Môn / Ca thi</th>
-              <th class="p-2.5 text-left">Nhiệm vụ</th>
-              <th class="p-2.5 text-left">Phòng / Khu vực</th>
-              <th class="p-2.5 text-left">Vị trí</th>
-              <th class="p-2.5 text-center">Trạng thái</th>
-            </tr>
-          </thead>
-          <tbody class="divide-y divide-slate-100">
-            ${items.map(it => `
-              <tr class="hover:bg-slate-50">
-                <td class="p-2.5 font-medium">${escapeHtml(it.date)}</td>
-                <td class="p-2.5">${it.session === 'SANG' ? 'Buổi Sáng' : 'Buổi Chiều'}</td>
-                <td class="p-2.5 text-center">Ca ${escapeHtml(it.shiftNo)}</td>
-                <td class="p-2.5 font-semibold text-slate-900">${escapeHtml(it.subject)}</td>
-                <td class="p-2.5">${formatRoleGroup(it.roleGroup)}</td>
-                <td class="p-2.5 ${showRooms ? 'font-medium text-indigo-900' : 'text-amber-700 italic'}">${escapeHtml(it.roomOrArea)}</td>
-                <td class="p-2.5 ${showRooms ? '' : 'text-amber-700 italic'}">${escapeHtml(it.position)}</td>
-                <td class="p-2.5 text-center">
-                  ${it.isSubstitute
-                    ? '<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">Coi thay</span>'
-                    : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 text-xs">Chính thức</span>'}
-                </td>
-              </tr>
-            `).join('')}
-          </tbody>
-        </table>
-      `;
-    }
-
-    function formatRoleGroup(code) {
-      const map = {
-        COI_THI: 'Giám thị coi thi',
-        THU_KY_THU_BAI: 'Thư ký - Thu bài',
-        HANH_LANG: 'Giám thị hành lang'
-      };
-      return map[code] || code;
-    }
-
-    /* ==================== CHẾ ĐỘ ADMIN & ĐĂNG NHẬP ==================== */
-
-    function switchTopMode(mode) {
-      const isPub = mode === 'public';
-      document.getElementById('publicSection').classList.toggle('hidden', !isPub);
-      document.getElementById('adminSection').classList.toggle('hidden', isPub);
-    }
-
-    function openAdminLoginOrPanel() {
-      if (state.isAdminAuthenticated) {
-        switchTopMode('admin');
-        if (!state.dashboard) {
-          loadAdminDashboard(document.getElementById('adminExamSelect').value);
-        }
-        return;
-      }
-      if (state.adminPass) {
-        verifyPassAndOpen(state.adminPass, true);
-      } else {
-        document.getElementById('adminPassInput').value = '';
-        document.getElementById('adminLoginModal').classList.remove('hidden');
-        setTimeout(() => document.getElementById('adminPassInput').focus(), 80);
-      }
+    function openAdminLoginModal() {
+      document.getElementById('adminPassInput').value = '';
+      document.getElementById('adminLoginModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('adminPassInput').focus(), 80);
     }
 
     function closeAdminLoginModal() {
@@ -713,20 +483,20 @@
         if (res.verified) {
           state.isAdminAuthenticated = true;
           sessionStorage.setItem('EXAM_ADMIN_PASS', pass);
+          syncAuthUI();
           closeAdminLoginModal();
-          switchTopMode('admin');
           await loadAdminDashboard(document.getElementById('adminExamSelect').value);
           if (!silentFail) {
-            showToast('Đã mở khóa khu vực Quản trị Admin.', 'success');
+            showToast('Đã đăng nhập chế độ Admin.', 'success');
           }
         }
       } catch (err) {
         state.adminPass = '';
+        state.isAdminAuthenticated = false;
         sessionStorage.removeItem('EXAM_ADMIN_PASS');
+        syncAuthUI();
         if (!silentFail) {
           showToast(err.message || 'Mật khẩu không đúng.', 'error');
-        } else {
-          document.getElementById('adminLoginModal').classList.remove('hidden');
         }
       }
     }
@@ -736,8 +506,8 @@
       state.adminPass = '';
       state.dashboard = null;
       sessionStorage.removeItem('EXAM_ADMIN_PASS');
-      switchTopMode('public');
-      showToast('Đã khóa chế độ Admin.', 'info');
+      syncAuthUI();
+      showToast('Đã khóa phiên Admin.', 'info');
     }
 
     function openChangePassModal() {
@@ -788,15 +558,13 @@
       try {
         const data = await callApi('getAdminDashboard', { examCode }, true);
         state.dashboard = data;
-        populateExamDropdowns(data.exams || []);
+        populateExamDropdown(data.exams || []);
         if (data.activeExam) {
           document.getElementById('adminExamSelect').value = data.activeExam;
           document.getElementById('cfgExamCode').value = data.activeExam;
           const matchedExam = (data.exams || []).find(e => e.examCode === data.activeExam);
           document.getElementById('cfgExamName').value = matchedExam ? matchedExam.examName : data.activeExam;
         }
-        document.getElementById('chkAllowLookup').checked = Boolean(data.settings && data.settings.allowTeacherLookup);
-        document.getElementById('chkShowRooms').checked = Boolean(data.settings && data.settings.showRoomDetails);
 
         state.draftRows = (data.configRows || []).map(r => Object.assign({}, r));
         renderDraftConfigTable();
@@ -805,21 +573,6 @@
         populateAssignmentFilters();
         renderAdminAssignments();
         renderPrintA4Sheet();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function savePublishSettings() {
-      try {
-        const allowTeacherLookup = document.getElementById('chkAllowLookup').checked;
-        const showRoomDetails = document.getElementById('chkShowRooms').checked;
-        await callApi('updateAdminSettings', {
-          settings: { allowTeacherLookup, showRoomDetails }
-        }, true);
-        state.publicMeta = Object.assign({}, state.publicMeta, { allowTeacherLookup, showRoomDetails });
-        renderPublicMetaBadges();
-        showToast('Đã cập nhật trạng thái công bố cho giáo viên.', 'success');
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -994,6 +747,15 @@
     }
 
     /* ==================== TAB 2: BẢNG PHÂN CÔNG & COI THI THAY ==================== */
+
+    function formatRoleGroup(code) {
+      const map = {
+        COI_THI: 'Giám thị coi thi',
+        THU_KY_THU_BAI: 'Thư ký - Thu bài',
+        HANH_LANG: 'Giám thị hành lang'
+      };
+      return map[code] || code;
+    }
 
     function populateAssignmentFilters() {
       const rows = (state.dashboard && state.dashboard.assignments) || [];
@@ -1660,14 +1422,6 @@
     function escapeAttr(str) {
       return escapeHtml(str).replace(/`/g, '&#96;');
     }
-
-    document.addEventListener('click', (evt) => {
-      const wrap = document.getElementById('pubSearchWrapper');
-      const sugg = document.getElementById('pubSuggestions');
-      if (wrap && sugg && !wrap.contains(evt.target)) {
-        sugg.classList.add('hidden');
-      }
-    });
 
     initApp();
   </script>
