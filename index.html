@@ -233,9 +233,19 @@
               <option value="">Tất cả ngày</option>
             </select>
             <select id="fltSession" onchange="onScheduleSessionFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
-              <option value="">Tất cả ca/buổi</option>
-              <option value="SANG">Ca Sáng</option>
-              <option value="CHIEU">Ca Chiều</option>
+              <option value="">Tất cả buổi</option>
+              <option value="SANG">Buổi Sáng</option>
+              <option value="TRUA">Buổi Trưa</option>
+              <option value="CHIEU">Buổi Chiều</option>
+              <option value="TOI">Buổi Tối</option>
+            </select>
+            <select id="fltCaNum" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+              <option value="">Tất cả ca (1, 2, 3...)</option>
+              <option value="1">Ca 1</option>
+              <option value="2">Ca 2</option>
+              <option value="3">Ca 3</option>
+              <option value="4">Ca 4</option>
+              <option value="5">Ca 5</option>
             </select>
             <select id="fltShift" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
               <option value="">Tất cả môn/ca số</option>
@@ -249,7 +259,7 @@
           </div>
         </div>
 
-        <!-- Dải chuyển nhanh theo Ngày & Ca (Sáng / Chiều) phục vụ trình chiếu -->
+        <!-- Dải chuyển nhanh theo Ca (1, 2, 3...) & Ngày/Buổi phục vụ trình chiếu -->
         <div id="quickSessionBar" class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5"></div>
 
         <div id="adminAssignmentsContainer" class="overflow-x-auto"></div>
@@ -325,7 +335,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 no-print">
           <div>
             <h3 class="text-base font-bold text-slate-900 projector-heading">Xuất Excel &amp; Biểu mẫu in khổ A4</h3>
-            <p class="text-xs text-slate-500 no-projector">Lọc theo Ngày &amp; Ca (Sáng / Chiều) để trình chiếu làm việc trực tiếp, xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4.</p>
+            <p class="text-xs text-slate-500 no-projector">Lọc theo Ngày, Buổi &amp; Ca (Ca 1, Ca 2, Ca 3...) để trình chiếu làm việc trực tiếp, xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <select id="exportViewMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
@@ -336,9 +346,19 @@
               <option value="">Tất cả ngày thi</option>
             </select>
             <select id="printSessionFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
-              <option value="">Tất cả ca (Sáng / Chiều)</option>
-              <option value="SANG">Ca Sáng</option>
-              <option value="CHIEU">Ca Chiều</option>
+              <option value="">Tất cả buổi</option>
+              <option value="SANG">Buổi Sáng</option>
+              <option value="TRUA">Buổi Trưa</option>
+              <option value="CHIEU">Buổi Chiều</option>
+              <option value="TOI">Buổi Tối</option>
+            </select>
+            <select id="printCaFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+              <option value="">Tất cả ca (1, 2, 3...)</option>
+              <option value="1">Ca 1</option>
+              <option value="2">Ca 2</option>
+              <option value="3">Ca 3</option>
+              <option value="4">Ca 4</option>
+              <option value="5">Ca 5</option>
             </select>
             <select id="matrixMarkMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white no-projector">
               <option value="x_only">Ký hiệu: chỉ dùng "x"</option>
@@ -826,6 +846,15 @@
       dSel.innerHTML = '<option value="">Tất cả ngày</option>' + dates.map(d => `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`).join('');
       if (dates.includes(curD)) dSel.value = curD;
 
+      const caSel = document.getElementById('fltCaNum');
+      if (caSel) {
+        const curCa = caSel.value;
+        const baseCa = ['1', '2', '3', '4', '5'];
+        const allCa = [...new Set([...baseCa, ...shifts])].sort((a, b) => Number(a) - Number(b));
+        caSel.innerHTML = '<option value="">Tất cả ca (1, 2, 3...)</option>' + allCa.map(c => `<option value="${escapeAttr(c)}">Ca ${escapeHtml(c)}</option>`).join('');
+        if (allCa.includes(curCa)) caSel.value = curCa;
+      }
+
       const sSel = document.getElementById('fltShift');
       const curS = sSel.value;
       sSel.innerHTML = '<option value="">Tất cả môn/ca số</option>' + shifts.map(s => `<option value="${escapeAttr(s)}">Ca ${escapeHtml(s)}</option>`).join('');
@@ -836,21 +865,28 @@
       renderAdminAssignments();
     }
 
-    function quickSelectScheduleSession(dateVal, sessionVal) {
+    function quickSelectScheduleSession(dateVal, sessionVal, caVal = '') {
       document.getElementById('fltDate').value = dateVal || '';
       document.getElementById('fltSession').value = sessionVal || '';
+      const caSel = document.getElementById('fltCaNum');
+      if (caSel) caSel.value = caVal || '';
+      document.getElementById('fltShift').value = caVal || '';
       renderAdminAssignments();
     }
 
-    function renderQuickSessionBar(barId, rows, activeDate, activeSession, clickHandlerName) {
+    function renderQuickSessionBar(barId, rows, activeDate, activeSession, clickHandlerName, activeCa = '') {
       const bar = document.getElementById(barId);
       if (!bar) return;
 
       const orderMap = { SANG: 1, TRUA: 2, CHIEU: 3, TOI: 4 };
       const pairMap = new Map();
+      const caSet = new Set(['1', '2', '3']);
+
       rows.forEach(r => {
         const d = r.ngayThi || '';
         const s = String(r.buoi || '').toUpperCase();
+        const c = String(r.caSo || '').trim();
+        if (c) caSet.add(c);
         if (!d && !s) return;
         const k = `${d}__${s}`;
         if (!pairMap.has(k)) pairMap.set(k, { date: d, session: s });
@@ -861,18 +897,25 @@
         return (orderMap[a.session] || 99) - (orderMap[b.session] || 99);
       });
 
-      if (!pairs.length) {
+      const sortedCas = Array.from(caSet).sort((a, b) => Number(a) - Number(b));
+
+      if (!pairs.length && !sortedCas.length) {
         bar.innerHTML = '<span class="text-xs text-slate-500">Chưa có ca thi nào để chuyển nhanh.</span>';
         return;
       }
 
-      const allActive = !activeDate && !activeSession;
-      let html = `<button type="button" onclick="${clickHandlerName}('', '')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${allActive ? 'bg-indigo-900 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'}">Tất cả ca</button>`;
+      const allActive = !activeDate && !activeSession && !activeCa;
+      let html = `<button type="button" onclick="${clickHandlerName}('', '', '')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${allActive ? 'bg-indigo-900 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'}">Tất cả</button>`;
+
+      sortedCas.forEach(c => {
+        const isCaSel = String(activeCa) === String(c) && !activeDate && !activeSession;
+        html += `<button type="button" onclick="${clickHandlerName}('', '', '${escapeAttr(c)}')" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition ${isCaSel ? 'bg-emerald-600 text-white font-bold shadow-sm' : 'bg-emerald-50 text-emerald-900 border border-emerald-200 hover:bg-emerald-100'}">Ca ${escapeHtml(c)}</button>`;
+      });
 
       pairs.forEach(p => {
-        const isSel = activeDate === p.date && activeSession === p.session;
-        const sLabel = p.session === 'SANG' ? 'Ca Sáng' : (p.session === 'CHIEU' ? 'Ca Chiều' : p.session);
-        html += `<button type="button" onclick="${clickHandlerName}('${escapeAttr(p.date)}', '${escapeAttr(p.session)}')" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${isSel ? 'bg-amber-400 text-slate-950 font-bold shadow-sm' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'}">${escapeHtml(p.date)} • ${escapeHtml(sLabel)}</button>`;
+        const isSel = activeDate === p.date && activeSession === p.session && !activeCa;
+        const sLabel = p.session === 'SANG' ? 'Sáng' : (p.session === 'TRUA' ? 'Trưa' : (p.session === 'CHIEU' ? 'Chiều' : (p.session === 'TOI' ? 'Tối' : p.session)));
+        html += `<button type="button" onclick="${clickHandlerName}('${escapeAttr(p.date)}', '${escapeAttr(p.session)}', '')" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${isSel ? 'bg-amber-400 text-slate-950 font-bold shadow-sm' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'}">${escapeHtml(p.date)} • ${escapeHtml(sLabel)}</button>`;
       });
 
       bar.innerHTML = html;
@@ -884,13 +927,15 @@
 
       const fDate = document.getElementById('fltDate').value;
       const fSession = document.getElementById('fltSession').value;
+      const fCaNum = document.getElementById('fltCaNum') ? document.getElementById('fltCaNum').value : '';
       const fShift = document.getElementById('fltShift').value;
 
-      renderQuickSessionBar('quickSessionBar', allRows, fDate, fSession, 'quickSelectScheduleSession');
+      renderQuickSessionBar('quickSessionBar', allRows, fDate, fSession, 'quickSelectScheduleSession', fCaNum || fShift);
 
       const filtered = allRows.filter(r => {
         if (fDate && r.ngayThi !== fDate) return false;
         if (fSession && r.buoi !== fSession) return false;
+        if (fCaNum && String(r.caSo) !== String(fCaNum)) return false;
         if (fShift && String(r.caSo) !== String(fShift)) return false;
         return true;
       });
@@ -1150,6 +1195,17 @@
         `<option value="${escapeAttr(d)}">${escapeHtml(d)}</option>`
       ).join('');
       if (dates.includes(curP)) pSel.value = curP;
+
+      const caSel = document.getElementById('printCaFilter');
+      if (caSel) {
+        const curCa = caSel.value;
+        const foundCas = rows.map(r => String(r.caSo || '').trim()).filter(Boolean);
+        const allCas = [...new Set(['1', '2', '3', '4', '5', ...foundCas])].sort((a, b) => Number(a) - Number(b));
+        caSel.innerHTML = '<option value="">Tất cả ca (1, 2, 3...)</option>' + allCas.map(c =>
+          `<option value="${escapeAttr(c)}">Ca ${escapeHtml(c)}</option>`
+        ).join('');
+        if (allCas.includes(curCa)) caSel.value = curCa;
+      }
     }
 
     function getFilteredExportAssignments() {
@@ -1161,17 +1217,21 @@
 
       const selDate = document.getElementById('printDateFilter').value;
       const selSession = document.getElementById('printSessionFilter').value;
+      const selCa = document.getElementById('printCaFilter') ? document.getElementById('printCaFilter').value : '';
 
       return baseRows.filter(r => {
         if (selDate && r.ngayThi !== selDate) return false;
         if (selSession && String(r.buoi || '').toUpperCase() !== selSession) return false;
+        if (selCa && String(r.caSo || '').trim() !== String(selCa)) return false;
         return true;
       });
     }
 
-    function quickSelectExportSession(dateVal, sessionVal) {
+    function quickSelectExportSession(dateVal, sessionVal, caVal = '') {
       document.getElementById('printDateFilter').value = dateVal || '';
       document.getElementById('printSessionFilter').value = sessionVal || '';
+      const caSel = document.getElementById('printCaFilter');
+      if (caSel) caSel.value = caVal || '';
       renderPrintA4Sheet();
     }
 
@@ -1372,8 +1432,9 @@
       const filtered = getFilteredExportAssignments();
       const selDate = document.getElementById('printDateFilter').value;
       const selSession = document.getElementById('printSessionFilter').value;
+      const selCa = document.getElementById('printCaFilter') ? document.getElementById('printCaFilter').value : '';
 
-      renderQuickSessionBar('exportQuickSessionBar', baseRows, selDate, selSession, 'quickSelectExportSession');
+      renderQuickSessionBar('exportQuickSessionBar', baseRows, selDate, selSession, 'quickSelectExportSession', selCa);
 
       const viewMode = document.getElementById('exportViewMode').value;
       const markMode = document.getElementById('matrixMarkMode').value;
@@ -1382,6 +1443,7 @@
       const scopeParts = [];
       if (selDate) scopeParts.push(`Ngày: ${selDate}`);
       if (selSession) scopeParts.push(formatSessionLabel(selSession));
+      if (selCa) scopeParts.push(`Ca ${selCa}`);
       const scopeText = scopeParts.length ? ` — ${scopeParts.join(' • ')}` : '';
 
       if (viewMode === 'matrix') {
@@ -1451,6 +1513,7 @@
 
       const selDate = document.getElementById('printDateFilter').value;
       const selSession = document.getElementById('printSessionFilter').value;
+      const selCa = document.getElementById('printCaFilter') ? document.getElementById('printCaFilter').value : '';
       const markMode = document.getElementById('matrixMarkMode').value;
       const filteredRows = getFilteredExportAssignments();
 
@@ -1506,6 +1569,7 @@
       const nameParts = ['Phan_cong_coi_thi', dash.activeExam || 'ky_thi'];
       if (selDate) nameParts.push(selDate);
       if (selSession) nameParts.push(selSession);
+      if (selCa) nameParts.push(`Ca${selCa}`);
       XLSX.writeFile(wb, `${nameParts.join('_')}.xlsx`);
     }
 
