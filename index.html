@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hệ Thống Phân Công Coi Thi Tự Động - Lãnh Đạo (Admin)</title>
+  <title>PHÂN CÔNG COI THI TỰ ĐỘNG (CHẾ ĐỘ ADMIN)</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <style>
@@ -14,15 +14,43 @@
       table { page-break-inside: auto; }
       tr { page-break-inside: avoid; page-break-after: auto; }
     }
+
+    /* Chế độ Trình chiếu làm việc (Hội đồng / Họp phân công) */
+    body.projector-mode .no-projector {
+      display: none !important;
+    }
+    body.projector-mode {
+      background: #0f172a !important;
+      color: #0f172a !important;
+    }
+    body.projector-mode main {
+      max-width: 100% !important;
+      padding: 12px 16px !important;
+    }
+    body.projector-mode .projector-surface {
+      border-radius: 16px !important;
+      padding: 20px !important;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45) !important;
+    }
+    body.projector-mode .projector-table th {
+      font-size: 14px !important;
+      padding: 10px 12px !important;
+    }
+    body.projector-mode .projector-table td {
+      font-size: 15px !important;
+      padding: 10px 12px !important;
+    }
+    body.projector-mode .projector-heading {
+      font-size: 22px !important;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen">
   <!-- Thanh điều hướng trên cùng (Chỉ dành cho Admin) -->
-  <header class="bg-indigo-950 text-white shadow no-print">
+  <header class="bg-indigo-950 text-white shadow no-print no-projector">
     <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div>
         <h1 class="text-lg md:text-xl font-bold tracking-tight">PHÂN CÔNG COI THI TỰ ĐỘNG (CHẾ ĐỘ ADMIN)</h1>
-        <p class="text-xs text-indigo-200">Dành riêng cho Lãnh đạo / Ban coi thi • Đã gỡ bỏ chức năng tra cứu giáo viên</p>
       </div>
       <div id="topAuthActions" class="flex items-center gap-2">
         <button id="btnOpenLogin" type="button" onclick="openAdminLoginModal()" class="px-4 py-1.5 rounded-lg text-sm font-semibold bg-amber-400 hover:bg-amber-300 text-slate-950 transition">
@@ -36,7 +64,7 @@
   </header>
 
   <!-- Thông báo trạng thái -->
-  <div id="toastBanner" class="hidden max-w-7xl mx-auto px-4 pt-3 no-print">
+  <div id="toastBanner" class="hidden max-w-7xl mx-auto px-4 pt-3 no-print no-projector">
     <div id="toastBox" class="rounded-xl px-4 py-3 text-sm font-medium border flex items-center justify-between gap-2">
       <span id="toastText"></span>
       <button type="button" onclick="hideToast()" class="text-xs underline opacity-75 hover:opacity-100">Đóng</button>
@@ -45,13 +73,13 @@
 
   <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
     <!-- Màn hình chờ xác thực Admin khi chưa đăng nhập -->
-    <section id="lockedGateSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center max-w-xl mx-auto space-y-4">
+    <section id="lockedGateSection" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-8 text-center max-w-xl mx-auto space-y-4 no-projector">
       <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-900 flex items-center justify-center mx-auto font-bold text-lg">
         AD
       </div>
       <div class="space-y-1">
         <h2 class="text-lg font-bold text-slate-900">Khu vực điều hành dành cho Admin</h2>
-        <p class="text-sm text-slate-500">Chức năng tra cứu dành cho giáo viên đã được gỡ bỏ theo yêu cầu. Vui lòng đăng nhập mật khẩu Admin để thiết lập kỳ thi, phân công, đổi người coi thay và xuất báo cáo.</p>
+        <p class="text-sm text-slate-500">Vui lòng đăng nhập mật khẩu Admin để thiết lập kỳ thi, phân công, đổi người coi thay và xuất báo cáo.</p>
       </div>
       <div>
         <button type="button" onclick="openAdminLoginModal()" class="px-5 py-2.5 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold shadow">
@@ -63,7 +91,7 @@
     <!-- ==================== GIAO DIỆN QUẢN TRỊ ADMIN ==================== -->
     <section id="adminSection" class="hidden space-y-4">
       <!-- Thanh điều khiển chung của Admin -->
-      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 no-print no-projector">
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-xs font-bold uppercase text-amber-800 bg-amber-100 px-2.5 py-1 rounded-lg">Chỉ Admin</span>
           <select id="adminExamSelect" onchange="loadAdminDashboard(this.value)" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
@@ -85,7 +113,7 @@
       </div>
 
       <!-- Các tab chức năng Admin -->
-      <div class="flex flex-wrap gap-2 no-print">
+      <div class="flex flex-wrap gap-2 no-print no-projector">
         <button type="button" onclick="switchAdminTab('setup')" id="tabBtn_setup" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-indigo-900 text-white">
           1. Thiết lập Kỳ thi &amp; Xếp lịch
         </button>
@@ -96,12 +124,12 @@
           3. Nhân sự &amp; Đổi vai trò
         </button>
         <button type="button" onclick="switchAdminTab('export')" id="tabBtn_export" class="admin-tab-btn px-4 py-2 rounded-xl text-sm font-semibold bg-white text-slate-700 hover:bg-slate-50">
-          4. Xuất Excel &amp; In A4
+          4. Xuất Excel &amp; Biểu mẫu in khổ A4
         </button>
       </div>
 
       <!-- TAB 1: THIẾT LẬP KỲ THI & PHÂN CÔNG TỰ ĐỘNG -->
-      <div id="adminTab_setup" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5 no-print">
+      <div id="adminTab_setup" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-5 no-print no-projector">
         <div class="border-b border-slate-100 pb-3">
           <h3 class="text-base font-bold text-slate-900">Tạo / Cấu hình lịch thi nhiều ngày &amp; Khóa đội ngũ theo buổi</h3>
           <p class="text-xs text-slate-500">Nhập tên kỳ thi, khoảng ngày thi liên tiếp, bật/tắt buổi Sáng/Chiều, chọn số ca/môn trong buổi, số phòng, số GT, tùy chọn Thư ký - Thu bài &amp; Hành lang (`0` nếu không dùng).</p>
@@ -194,35 +222,41 @@
       </div>
 
       <!-- TAB 2: BẢNG PHÂN CÔNG HOÀN THIỆN & COI THI THAY -->
-      <div id="adminTab_schedule" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 no-print">
+      <div id="adminTab_schedule" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 no-print projector-surface">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
-            <h3 class="text-base font-bold text-slate-900">Bảng phân công chi tiết &amp; Điều chỉnh / Coi thi thay</h3>
-            <p class="text-xs text-slate-500">Hiển thị đầy đủ Phòng thi, GT1, GT2, Giám thị hành lang, Thư ký - Thu bài. Bấm "Coi thay" để đổi người nhanh.</p>
+            <h3 class="text-base font-bold text-slate-900 projector-heading">Bảng phân công chi tiết &amp; Điều chỉnh / Coi thi thay</h3>
+            <p class="text-xs text-slate-500 no-projector">Hiển thị đầy đủ Phòng thi, GT1, GT2, Giám thị hành lang, Thư ký - Thu bài. Bấm "Coi thay" để đổi người trực tiếp khi họp/trình chiếu.</p>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <select id="fltDate" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="fltDate" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
               <option value="">Tất cả ngày</option>
             </select>
-            <select id="fltSession" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
-              <option value="">Tất cả buổi</option>
-              <option value="SANG">Buổi Sáng</option>
-              <option value="CHIEU">Buổi Chiều</option>
+            <select id="fltSession" onchange="onScheduleSessionFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+              <option value="">Tất cả ca/buổi</option>
+              <option value="SANG">Ca Sáng</option>
+              <option value="CHIEU">Ca Chiều</option>
             </select>
-            <select id="fltShift" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
-              <option value="">Tất cả ca</option>
+            <select id="fltShift" onchange="renderAdminAssignments()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+              <option value="">Tất cả môn/ca số</option>
             </select>
-            <button type="button" onclick="runAutoAssign()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+            <button type="button" onclick="runAutoAssign()" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold no-projector">
               Chạy lại phân công
+            </button>
+            <button type="button" id="btnProjectorSchedule" onclick="toggleProjectorMode()" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow">
+              Chế độ Trình chiếu
             </button>
           </div>
         </div>
+
+        <!-- Dải chuyển nhanh theo Ngày & Ca (Sáng / Chiều) phục vụ trình chiếu -->
+        <div id="quickSessionBar" class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5"></div>
 
         <div id="adminAssignmentsContainer" class="overflow-x-auto"></div>
       </div>
 
       <!-- TAB 3: QUẢN LÝ NHÂN SỰ & ĐỔI VAI TRÒ / BÁO NGHỈ -->
-      <div id="adminTab_staff" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-6 no-print">
+      <div id="adminTab_staff" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-6 no-print no-projector">
         <div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -286,38 +320,44 @@
         </div>
       </div>
 
-      <!-- TAB 4: XUẤT EXCEL & IN PDF KHỔ A4 -->
-      <div id="adminTab_export" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+      <!-- TAB 4: XUẤT EXCEL & BIỂU MẪU IN KHỔ A4 -->
+      <div id="adminTab_export" class="hidden bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4 projector-surface">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 no-print">
           <div>
-            <h3 class="text-base font-bold text-slate-900">Xuất Excel &amp; Biểu mẫu in khổ A4</h3>
-            <p class="text-xs text-slate-500">Lọc theo Ngày &amp; Buổi để xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4 (bảng tổng hợp hoặc bảng chi tiết).</p>
+            <h3 class="text-base font-bold text-slate-900 projector-heading">Xuất Excel &amp; Biểu mẫu in khổ A4</h3>
+            <p class="text-xs text-slate-500 no-projector">Lọc theo Ngày &amp; Ca (Sáng / Chiều) để trình chiếu làm việc trực tiếp, xuất file Excel (.xlsx) hoặc in/lưu PDF khổ A4.</p>
           </div>
-          <div class="flex flex-wrap gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <select id="exportViewMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
-              <option value="matrix">Bảng tổng hợp GV × Ngày/Buổi</option>
+              <option value="matrix">Bảng tổng hợp GV × Ngày/Ca</option>
               <option value="detail">Bảng phân công chi tiết (Phòng &amp; Vị trí)</option>
             </select>
-            <select id="printDateFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+            <select id="printDateFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
               <option value="">Tất cả ngày thi</option>
             </select>
-            <select id="printSessionFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
-              <option value="">Tất cả buổi</option>
-              <option value="SANG">Buổi Sáng</option>
-              <option value="CHIEU">Buổi Chiều</option>
+            <select id="printSessionFilter" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white font-medium">
+              <option value="">Tất cả ca (Sáng / Chiều)</option>
+              <option value="SANG">Ca Sáng</option>
+              <option value="CHIEU">Ca Chiều</option>
             </select>
-            <select id="matrixMarkMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white">
+            <select id="matrixMarkMode" onchange="onExportFilterChange()" class="rounded-xl border border-slate-300 px-3 py-1.5 text-sm bg-white no-projector">
               <option value="x_only">Ký hiệu: chỉ dùng "x"</option>
               <option value="by_role">Ký hiệu: x / TK / GS</option>
             </select>
-            <button type="button" onclick="exportExcelWorkbook()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold">
+            <button type="button" onclick="exportExcelWorkbook()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold no-projector">
               Xuất file Excel (.xlsx)
             </button>
-            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-bold">
+            <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-bold no-projector">
               In / Lưu PDF khổ A4
+            </button>
+            <button type="button" id="btnProjectorExport" onclick="toggleProjectorMode()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm font-bold shadow">
+              Chế độ Trình chiếu
             </button>
           </div>
         </div>
+
+        <!-- Nút chuyển ca nhanh khi trình chiếu trong tab Xuất Excel & Biểu mẫu A4 -->
+        <div id="exportQuickSessionBar" class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-2.5 no-print"></div>
 
         <div id="printA4Container" class="print-page bg-white text-slate-900 p-4 md:p-6 border border-slate-200 rounded-xl"></div>
       </div>
@@ -386,7 +426,8 @@
       isAdminAuthenticated: false,
       dashboard: null,
       draftRows: [],
-      pendingSubRow: null
+      pendingSubRow: null,
+      projectorMode: false
     };
 
     function showToast(msg, type = 'info') {
@@ -407,6 +448,23 @@
     function hideToast() {
       document.getElementById('toastBanner').classList.add('hidden');
     }
+
+    function toggleProjectorMode(forceState) {
+      const next = typeof forceState === 'boolean' ? forceState : !state.projectorMode;
+      state.projectorMode = next;
+      document.body.classList.toggle('projector-mode', next);
+      const label = next ? 'Thoát Trình chiếu' : 'Chế độ Trình chiếu';
+      const b1 = document.getElementById('btnProjectorSchedule');
+      const b2 = document.getElementById('btnProjectorExport');
+      if (b1) b1.textContent = label;
+      if (b2) b2.textContent = label;
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && state.projectorMode) {
+        toggleProjectorMode(false);
+      }
+    });
 
     async function callApi(action, payload = {}, needAdmin = true) {
       const body = Object.assign({}, payload, { action });
@@ -502,6 +560,7 @@
     }
 
     function logoutAdmin() {
+      toggleProjectorMode(false);
       state.isAdminAuthenticated = false;
       state.adminPass = '';
       state.dashboard = null;
@@ -769,8 +828,54 @@
 
       const sSel = document.getElementById('fltShift');
       const curS = sSel.value;
-      sSel.innerHTML = '<option value="">Tất cả ca</option>' + shifts.map(s => `<option value="${escapeAttr(s)}">Ca ${escapeHtml(s)}</option>`).join('');
+      sSel.innerHTML = '<option value="">Tất cả môn/ca số</option>' + shifts.map(s => `<option value="${escapeAttr(s)}">Ca ${escapeHtml(s)}</option>`).join('');
       if (shifts.includes(curS)) sSel.value = curS;
+    }
+
+    function onScheduleSessionFilterChange() {
+      renderAdminAssignments();
+    }
+
+    function quickSelectScheduleSession(dateVal, sessionVal) {
+      document.getElementById('fltDate').value = dateVal || '';
+      document.getElementById('fltSession').value = sessionVal || '';
+      renderAdminAssignments();
+    }
+
+    function renderQuickSessionBar(barId, rows, activeDate, activeSession, clickHandlerName) {
+      const bar = document.getElementById(barId);
+      if (!bar) return;
+
+      const orderMap = { SANG: 1, TRUA: 2, CHIEU: 3, TOI: 4 };
+      const pairMap = new Map();
+      rows.forEach(r => {
+        const d = r.ngayThi || '';
+        const s = String(r.buoi || '').toUpperCase();
+        if (!d && !s) return;
+        const k = `${d}__${s}`;
+        if (!pairMap.has(k)) pairMap.set(k, { date: d, session: s });
+      });
+
+      const pairs = Array.from(pairMap.values()).sort((a, b) => {
+        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        return (orderMap[a.session] || 99) - (orderMap[b.session] || 99);
+      });
+
+      if (!pairs.length) {
+        bar.innerHTML = '<span class="text-xs text-slate-500">Chưa có ca thi nào để chuyển nhanh.</span>';
+        return;
+      }
+
+      const allActive = !activeDate && !activeSession;
+      let html = `<button type="button" onclick="${clickHandlerName}('', '')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${allActive ? 'bg-indigo-900 text-white' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'}">Tất cả ca</button>`;
+
+      pairs.forEach(p => {
+        const isSel = activeDate === p.date && activeSession === p.session;
+        const sLabel = p.session === 'SANG' ? 'Ca Sáng' : (p.session === 'CHIEU' ? 'Ca Chiều' : p.session);
+        html += `<button type="button" onclick="${clickHandlerName}('${escapeAttr(p.date)}', '${escapeAttr(p.session)}')" class="px-3 py-1 rounded-lg text-xs font-semibold transition ${isSel ? 'bg-amber-400 text-slate-950 font-bold shadow-sm' : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-100'}">${escapeHtml(p.date)} • ${escapeHtml(sLabel)}</button>`;
+      });
+
+      bar.innerHTML = html;
     }
 
     function renderAdminAssignments() {
@@ -780,6 +885,8 @@
       const fDate = document.getElementById('fltDate').value;
       const fSession = document.getElementById('fltSession').value;
       const fShift = document.getElementById('fltShift').value;
+
+      renderQuickSessionBar('quickSessionBar', allRows, fDate, fSession, 'quickSelectScheduleSession');
 
       const filtered = allRows.filter(r => {
         if (fDate && r.ngayThi !== fDate) return false;
@@ -794,12 +901,12 @@
       }
 
       container.innerHTML = `
-        <table class="min-w-full text-xs md:text-sm border border-slate-200 rounded-xl overflow-hidden">
+        <table class="min-w-full text-xs md:text-sm border border-slate-200 rounded-xl overflow-hidden projector-table">
           <thead class="bg-slate-100 text-slate-700">
             <tr>
               <th class="p-2 text-left">Ngày</th>
-              <th class="p-2 text-left">Buổi</th>
-              <th class="p-2 text-center">Ca</th>
+              <th class="p-2 text-left">Ca / Buổi</th>
+              <th class="p-2 text-center">Ca số</th>
               <th class="p-2 text-left">Môn/Ca</th>
               <th class="p-2 text-left">Nhóm</th>
               <th class="p-2 text-left">Phòng / Khu vực</th>
@@ -812,7 +919,7 @@
             ${filtered.map(r => `
               <tr class="hover:bg-slate-50">
                 <td class="p-2">${escapeHtml(r.ngayThi)}</td>
-                <td class="p-2">${r.buoi === 'SANG' ? 'Sáng' : 'Chiều'}</td>
+                <td class="p-2">${r.buoi === 'SANG' ? 'Ca Sáng' : 'Ca Chiều'}</td>
                 <td class="p-2 text-center">Ca ${escapeHtml(r.caSo)}</td>
                 <td class="p-2 font-medium">${escapeHtml(r.tenMonCa)}</td>
                 <td class="p-2 text-xs">${formatRoleGroup(r.nhomNhiemVu)}</td>
@@ -843,7 +950,7 @@
 
       state.pendingSubRow = target;
       document.getElementById('subTargetInfo').textContent =
-        `${target.ngayThi} • ${target.buoi === 'SANG' ? 'Sáng' : 'Chiều'} • Ca ${target.caSo} (${target.tenMonCa}) • ${target.phongKhuVuc} - ${target.viTri} • Hiện tại: ${target.hoTen}`;
+        `${target.ngayThi} • ${target.buoi === 'SANG' ? 'Ca Sáng' : 'Ca Chiều'} • Ca ${target.caSo} (${target.tenMonCa}) • ${target.phongKhuVuc} - ${target.viTri} • Hiện tại: ${target.hoTen}`;
 
       const sel = document.getElementById('subCandidateSelect');
       sel.innerHTML = '<option value="">Đang tải danh sách rảnh...</option>';
@@ -1033,7 +1140,7 @@
       }
     }
 
-    /* ==================== TAB 4: XUẤT EXCEL & IN KHỔ A4 ==================== */
+    /* ==================== TAB 4: XUẤT EXCEL & BIỂU MẪU IN KHỔ A4 ==================== */
 
     function syncExportDateOptions(rows) {
       const dates = [...new Set(rows.map(r => r.ngayThi).filter(Boolean))].sort();
@@ -1062,14 +1169,20 @@
       });
     }
 
+    function quickSelectExportSession(dateVal, sessionVal) {
+      document.getElementById('printDateFilter').value = dateVal || '';
+      document.getElementById('printSessionFilter').value = sessionVal || '';
+      renderPrintA4Sheet();
+    }
+
     function onExportFilterChange() {
       renderPrintA4Sheet();
     }
 
     function formatSessionLabel(buoi) {
       const code = String(buoi || '').toUpperCase();
-      if (code === 'SANG') return 'Buổi Sáng';
-      if (code === 'CHIEU') return 'Buổi Chiều';
+      if (code === 'SANG') return 'Ca Sáng';
+      if (code === 'CHIEU') return 'Ca Chiều';
       return code || '';
     }
 
@@ -1217,18 +1330,18 @@
 
       const legendHtml = markMode === 'by_role'
         ? 'Ký hiệu: <b>x</b> = Coi thi phòng • <b>TK</b> = Thư ký - Thu bài • <b>GS</b> = Giám sát • <b>*</b> = Có ca coi thay'
-        : 'Ký hiệu: <b>x</b> = Có lịch phân công trong buổi • <b>*</b> = Có ca coi thay';
+        : 'Ký hiệu: <b>x</b> = Có lịch phân công trong ca/buổi • <b>*</b> = Có ca coi thay';
 
       container.innerHTML = `
         <div class="text-center mb-3">
           <div class="text-xs uppercase font-bold tracking-wide">HỘI ĐỒNG COI THI</div>
-          <h2 class="text-base md:text-lg font-bold uppercase mt-1">BẢNG TỔNG HỢP LỊCH COI THI THEO GIÁO VIÊN</h2>
+          <h2 class="text-base md:text-lg font-bold uppercase mt-1 projector-heading">BẢNG TỔNG HỢP LỊCH COI THI THEO GIÁO VIÊN</h2>
           <p class="text-xs md:text-sm font-medium text-slate-700">${escapeHtml(examTitle)}${escapeHtml(scopeText)}</p>
           <p class="text-[11px] text-slate-500 mt-1">${legendHtml}</p>
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full border-collapse border border-slate-700 text-[11px]">
+          <table class="w-full border-collapse border border-slate-700 text-[11px] projector-table">
             <thead class="bg-slate-100">${topHeaderHtml}</thead>
             <tbody>${bodyHtml}</tbody>
           </table>
@@ -1255,9 +1368,13 @@
         return;
       }
 
+      const baseRows = (dash.assignments || []).filter(r => r.nhomNhiemVu !== 'DU_PHONG_BUOI');
       const filtered = getFilteredExportAssignments();
       const selDate = document.getElementById('printDateFilter').value;
       const selSession = document.getElementById('printSessionFilter').value;
+
+      renderQuickSessionBar('exportQuickSessionBar', baseRows, selDate, selSession, 'quickSelectExportSession');
+
       const viewMode = document.getElementById('exportViewMode').value;
       const markMode = document.getElementById('matrixMarkMode').value;
       const examTitle = ((dash.exams || []).find(e => e.examCode === dash.activeExam) || {}).examName || dash.activeExam;
@@ -1275,16 +1392,16 @@
       container.innerHTML = `
         <div class="text-center mb-4">
           <div class="text-xs uppercase font-bold tracking-wide">HỘI ĐỒNG COI THI</div>
-          <h2 class="text-lg font-bold uppercase mt-1">BẢNG PHÂN CÔNG COI THI CHI TIẾT</h2>
+          <h2 class="text-lg font-bold uppercase mt-1 projector-heading">BẢNG PHÂN CÔNG COI THI CHI TIẾT</h2>
           <p class="text-sm font-medium text-slate-700">${escapeHtml(examTitle)}${escapeHtml(scopeText)}</p>
         </div>
 
-        <table class="w-full border-collapse border border-slate-700 text-xs">
+        <table class="w-full border-collapse border border-slate-700 text-xs projector-table">
           <thead>
             <tr class="bg-slate-100">
               <th class="border border-slate-700 p-1.5 text-center">STT</th>
               <th class="border border-slate-700 p-1.5 text-left">Ngày</th>
-              <th class="border border-slate-700 p-1.5 text-left">Buổi / Ca</th>
+              <th class="border border-slate-700 p-1.5 text-left">Ca / Buổi</th>
               <th class="border border-slate-700 p-1.5 text-left">Môn thi</th>
               <th class="border border-slate-700 p-1.5 text-left">Phòng / Khu vực</th>
               <th class="border border-slate-700 p-1.5 text-left">Vị trí</th>
@@ -1297,7 +1414,7 @@
               <tr>
                 <td class="border border-slate-700 p-1.5 text-center">${idx + 1}</td>
                 <td class="border border-slate-700 p-1.5">${escapeHtml(r.ngayThi)}</td>
-                <td class="border border-slate-700 p-1.5">${r.buoi === 'SANG' ? 'Sáng' : 'Chiều'} - Ca ${escapeHtml(r.caSo)}</td>
+                <td class="border border-slate-700 p-1.5">${r.buoi === 'SANG' ? 'Ca Sáng' : 'Ca Chiều'} - Ca ${escapeHtml(r.caSo)}</td>
                 <td class="border border-slate-700 p-1.5">${escapeHtml(r.tenMonCa)}</td>
                 <td class="border border-slate-700 p-1.5">${escapeHtml(r.phongKhuVuc)}</td>
                 <td class="border border-slate-700 p-1.5">${escapeHtml(r.viTri)}</td>
@@ -1306,7 +1423,7 @@
               </tr>
             `).join('') : `
               <tr>
-                <td colspan="8" class="border border-slate-700 p-4 text-center text-slate-500">Không có dữ liệu phân công cho ngày/buổi đã chọn.</td>
+                <td colspan="8" class="border border-slate-700 p-4 text-center text-slate-500">Không có dữ liệu phân công cho ngày/ca đã chọn.</td>
               </tr>
             `}
           </tbody>
