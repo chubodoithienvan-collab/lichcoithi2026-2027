@@ -115,6 +115,9 @@
             <input id="chkShowRooms" type="checkbox" onchange="savePublishSettings()" class="rounded text-indigo-600" />
             <span>Công bố Phòng &amp; Vị trí</span>
           </label>
+          <button type="button" onclick="openChangePassModal()" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold">
+            Đổi mật khẩu
+          </button>
           <button type="button" onclick="logoutAdmin()" class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold">
             Khóa Admin
           </button>
@@ -295,9 +298,14 @@
               <h3 class="text-base font-bold text-slate-900">Danh sách giáo viên &amp; Vai trò mặc định (<span id="staffCountLabel">0</span> người)</h3>
               <p class="text-xs text-slate-500">Chỉnh vai trò mặc định hoặc trạng thái (`SAN_SANG` / `NGHI_DAI_HAN`) rồi bấm lưu.</p>
             </div>
-            <button type="button" onclick="saveStaffToSheet()" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
-              Lưu danh sách nhân sự
-            </button>
+            <div class="flex gap-2">
+              <button type="button" onclick="addStaffRow()" class="px-3 py-1.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-semibold">
+                + Thêm GV
+              </button>
+              <button type="button" onclick="saveStaffToSheet()" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold">
+                Lưu danh sách nhân sự
+              </button>
+            </div>
           </div>
           <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-96">
             <table class="min-w-full text-xs md:text-sm">
@@ -309,6 +317,7 @@
                   <th class="p-2 text-left">Vai trò mặc định</th>
                   <th class="p-2 text-left">Trạng thái</th>
                   <th class="p-2 text-left">Ghi chú</th>
+                  <th class="p-2 text-center">Xóa</th>
                 </tr>
               </thead>
               <tbody id="staffTbody" class="divide-y divide-slate-100"></tbody>
@@ -373,6 +382,24 @@
     </div>
   </div>
 
+  <!-- Modal đổi mật khẩu Admin -->
+  <div id="changePassModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div>
+        <h3 class="text-base font-bold text-slate-900">Đổi mật khẩu Admin</h3>
+        <p class="text-xs text-slate-500 mt-1">Mật khẩu mới tối thiểu 4 ký tự.</p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Mật khẩu mới</label>
+        <input id="newAdminPassInput" type="password" onkeydown="if(event.key==='Enter') submitChangePass()" placeholder="Nhập mật khẩu mới..." class="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeChangePassModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-medium">Hủy</button>
+        <button type="button" onclick="submitChangePass()" class="px-4 py-2 rounded-xl bg-indigo-900 hover:bg-indigo-800 text-white text-sm font-semibold">Lưu mật khẩu</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal đổi người / Coi thi thay -->
   <div id="subModal" class="hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4">
@@ -428,7 +455,7 @@
     function normalizeVN(str) {
       return String(str || '')
         .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[̀-ͯ]/g, '')
         .replace(/đ/g, 'd')
         .replace(/Đ/g, 'D')
         .toLowerCase()
@@ -494,7 +521,7 @@
       admSel.innerHTML = '<option value="">-- Chọn kỳ thi --</option>' + exams.map(e =>
         `<option value="${escapeAttr(e.examCode)}">${escapeHtml(e.examName)} (${escapeHtml(e.examCode)})</option>`
       ).join('');
-      if (curAdm) admSel.value = curAdm;
+      if (curAdm && exams.some(e => e.examCode === curAdm)) admSel.value = curAdm;
       else if (exams[0]) admSel.value = exams[0].examCode;
     }
 
@@ -520,6 +547,12 @@
             return;
           }
           renderTeacherSuggestions(data.matches || [], q);
+          if (state.selectedTeacherKey && data.schedulesByTeacher && data.schedulesByTeacher[state.selectedTeacherKey]) {
+            const matchedPerson = (data.matches || []).find(m => (m.maGV || m.hoTen) === state.selectedTeacherKey);
+            if (matchedPerson) {
+              renderSelectedTeacherSchedule(state.selectedTeacherKey, matchedPerson.hoTen);
+            }
+          }
         } catch (err) {
           showToast(err.message, 'error');
         }
@@ -683,7 +716,9 @@
           closeAdminLoginModal();
           switchTopMode('admin');
           await loadAdminDashboard(document.getElementById('adminExamSelect').value);
-          showToast('Đã mở khóa khu vực Quản trị Admin.', 'success');
+          if (!silentFail) {
+            showToast('Đã mở khóa khu vực Quản trị Admin.', 'success');
+          }
         }
       } catch (err) {
         state.adminPass = '';
@@ -699,9 +734,39 @@
     function logoutAdmin() {
       state.isAdminAuthenticated = false;
       state.adminPass = '';
+      state.dashboard = null;
       sessionStorage.removeItem('EXAM_ADMIN_PASS');
       switchTopMode('public');
       showToast('Đã khóa chế độ Admin.', 'info');
+    }
+
+    function openChangePassModal() {
+      document.getElementById('newAdminPassInput').value = '';
+      document.getElementById('changePassModal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('newAdminPassInput').focus(), 80);
+    }
+
+    function closeChangePassModal() {
+      document.getElementById('changePassModal').classList.add('hidden');
+    }
+
+    async function submitChangePass() {
+      const newPass = document.getElementById('newAdminPassInput').value.trim();
+      if (newPass.length < 4) {
+        showToast('Mật khẩu mới phải có ít nhất 4 ký tự.', 'error');
+        return;
+      }
+      try {
+        await callApi('updateAdminSettings', {
+          settings: { newAdminPass: newPass }
+        }, true);
+        state.adminPass = newPass;
+        sessionStorage.setItem('EXAM_ADMIN_PASS', newPass);
+        closeChangePassModal();
+        showToast('Đã đổi mật khẩu Admin thành công.', 'success');
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
     }
 
     function switchAdminTab(tabName) {
@@ -795,6 +860,11 @@
       dates.forEach(d => {
         sessions.forEach(buoi => {
           for (let c = 1; c <= shiftsCount; c++) {
+            const totalMinM = 7 * 60 + 30 + (c - 1) * 90;
+            const totalMinA = 14 * 60 + (c - 1) * 90;
+            const totalMin = buoi === 'SANG' ? totalMinM : totalMinA;
+            const hh = String(Math.floor(totalMin / 60)).padStart(2, '0');
+            const mm = String(totalMin % 60).padStart(2, '0');
             rows.push({
               maKyThi: code,
               tenKyThi: name,
@@ -802,7 +872,7 @@
               buoi: buoi,
               caSo: c,
               tenMonCa: `Ca ${c}`,
-              gioThi: buoi === 'SANG' ? `07:${(c - 1) * 30 + 30}` : `14:${(c - 1) * 30 + 0}`,
+              gioThi: `${hh}:${mm}`,
               soPhong: 10,
               soGTPhong: 2,
               nhanViTriGT: 'GT1, GT2',
@@ -1069,7 +1139,7 @@
       const tbody = document.getElementById('staffTbody');
       tbody.innerHTML = staff.map((s, idx) => `
         <tr>
-          <td class="p-1.5 font-mono text-xs">${escapeHtml(s.maGV)}</td>
+          <td class="p-1.5"><input type="text" value="${escapeAttr(s.maGV)}" onchange="state.dashboard.staff[${idx}].maGV=this.value.trim().toUpperCase()" class="border rounded px-2 py-1 text-xs font-mono w-24" /></td>
           <td class="p-1.5"><input type="text" value="${escapeAttr(s.hoTen)}" onchange="state.dashboard.staff[${idx}].hoTen=this.value" class="border rounded px-2 py-1 text-xs w-44" /></td>
           <td class="p-1.5"><input type="text" value="${escapeAttr(s.toChuyenMon)}" onchange="state.dashboard.staff[${idx}].toChuyenMon=this.value" class="border rounded px-2 py-1 text-xs w-24" /></td>
           <td class="p-1.5">
@@ -1086,14 +1156,37 @@
             </select>
           </td>
           <td class="p-1.5"><input type="text" value="${escapeAttr(s.ghiChu)}" onchange="state.dashboard.staff[${idx}].ghiChu=this.value" class="border rounded px-2 py-1 text-xs w-32" /></td>
+          <td class="p-1.5 text-center"><button type="button" onclick="removeStaffRow(${idx})" class="text-rose-600 text-xs font-semibold hover:underline">Xóa</button></td>
         </tr>
       `).join('');
+    }
+
+    function addStaffRow() {
+      if (!state.dashboard) return;
+      state.dashboard.staff = state.dashboard.staff || [];
+      const nextNum = state.dashboard.staff.length + 1;
+      state.dashboard.staff.push({
+        maGV: 'GV' + String(nextNum).padStart(3, '0'),
+        hoTen: '',
+        toChuyenMon: '',
+        vaiTroMacDinh: 'COI_THI',
+        trangThai: 'SAN_SANG',
+        ghiChu: ''
+      });
+      renderStaffTable();
+    }
+
+    function removeStaffRow(idx) {
+      if (!state.dashboard || !state.dashboard.staff) return;
+      state.dashboard.staff.splice(idx, 1);
+      renderStaffTable();
     }
 
     async function saveStaffToSheet() {
       try {
         await callApi('saveStaffList', { staff: state.dashboard.staff }, true);
         showToast('Đã lưu danh sách nhân sự.', 'success');
+        await loadAdminDashboard(state.dashboard.activeExam);
       } catch (err) {
         showToast(err.message, 'error');
       }
